@@ -1,0 +1,2452 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f2b63">
+<title>Family Tree</title>
+<style>
+:root{
+  --indigo:#1f2b63; --indigo-2:#34429b; --tint:#e4e7f6; --ink:#141a33; --paper:#f4f5fa;
+  --gold:#c4932a; --gold-soft:#f5ead0; --line:#8b93c4; --muted:#5d6590; --danger:#b3392f;
+  --serif:Georgia,"Times New Roman",serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{font-family:var(--sans);color:var(--ink);background:var(--paper);display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+
+header{background:var(--indigo);color:#fff;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));display:flex;align-items:center;gap:8px;flex:none}
+header .ttl{flex:1;min-width:0;font:700 1.2rem/1.2 var(--serif);background:none;border:0;color:#fff;text-align:left;padding:6px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.ib{width:40px;height:40px;flex:none;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font-size:1.3rem;cursor:pointer;line-height:1}
+.ib.txt{font-size:.85rem;font-weight:600;width:auto;padding:0 12px}
+#note{display:none;width:100%;border:0;background:var(--gold-soft);color:#4d3806;padding:9px 14px;font-size:.88rem;text-align:left;cursor:pointer;flex:none}
+
+#root{flex:1;overflow:auto;background-color:var(--paper);background-image:radial-gradient(circle at 1px 1px,rgba(31,43,99,.1) 1.2px,transparent 0);background-size:20px 20px}
+.hint{padding:12px 16px 0;font-size:.85rem;color:var(--muted);max-width:60ch}
+.tree{padding:26px 24px 90px;width:max-content;min-width:100%;display:flex;justify-content:center}
+
+.tree ul{display:flex;justify-content:center;margin:0;padding:22px 0 0;position:relative}
+.tree>ul{padding-top:0}
+.tree li{list-style:none;position:relative;display:flex;flex-direction:column;align-items:center;padding:22px var(--gap-box,8px) 0}
+.tree li.fam{padding-left:var(--gap-fam,8px);padding-right:var(--gap-fam,8px)}
+.tree>ul>li{padding-top:0}
+.tree li::before,.tree li::after{content:"";position:absolute;top:0;right:50%;width:calc(50% + var(--lx,0px));height:22px;border-top:var(--lw,2px) solid var(--line);margin-right:var(--lm,0)}
+.tree li::after{right:auto;left:50%;border-left:var(--lw,2px) solid var(--line);margin-right:0;margin-left:var(--lm,0)}
+.tree li:only-child{padding-top:0}
+.tree li:only-child::before,.tree li:only-child::after{display:none}
+.tree li:first-child::before,.tree li:last-child::after{border:0 none}
+.tree li:last-child::before{border-right:var(--lw,2px) solid var(--line);border-radius:0 10px 0 0}
+.tree li:first-child::after{border-radius:10px 0 0 0}
+.tree ul ul::before{content:"";position:absolute;top:0;left:50%;border-left:var(--lw,2px) solid var(--line);height:22px;margin-left:var(--lm,0)}
+
+.couple{display:flex;align-items:center}
+.card{width:calc(108px*var(--ck,1));background:#fff;border:2px solid #c9cee9;border-radius:14px;padding:9px 6px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;text-align:center}
+.card:active{transform:scale(.97)}
+.card .nm{font:700 .84rem/1.15 var(--serif);word-break:break-word}
+.card .ag{font-size:.74rem;color:var(--muted);min-height:1em}
+.card.gone{border-color:var(--gold);background:#fbf7ec}
+.card.gone .ph img{filter:grayscale(.7)}
+.join{width:38px;height:38px;flex:none;border-radius:50%;background:var(--gold);color:#3b2a05;border:3px solid var(--paper);font-size:1rem;margin:0 -10px;z-index:2;cursor:pointer;position:relative}
+.join:active{transform:scale(.92)}
+
+.ph{display:inline-flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:50%;overflow:hidden;background:var(--tint);color:var(--indigo);font:700 1.25rem var(--serif);flex:none}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph.lg{width:96px;height:96px;font-size:1.8rem}
+.card .ph{width:calc(64px*var(--pk,1));height:calc(64px*var(--pk,1));font-size:calc(1.25rem*var(--pk,1))}
+.ph.sm{width:40px;height:40px;font-size:.95rem}
+
+#modal,#dlg{position:fixed;inset:0;background:rgba(14,19,50,.55);display:none;align-items:flex-end;justify-content:center;z-index:50}
+#dlg{z-index:90;align-items:center;padding:20px}
+#modal.open,#dlg.open{display:flex}
+.sheet{background:var(--paper);width:100%;max-width:580px;max-height:92vh;border-radius:18px 18px 0 0;display:flex;flex-direction:column;overflow:hidden}
+@media(min-width:700px){#modal{align-items:center}.sheet{border-radius:18px}}
+.sh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;background:#fff;border-bottom:1px solid #dcdff0}
+.sh h2{margin:0;font:700 1.15rem var(--serif)}
+.x{width:36px;height:36px;border-radius:50%;border:0;background:var(--tint);color:var(--indigo);font-size:1rem;cursor:pointer;flex:none}
+.sb{overflow:auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+.sf{display:flex;gap:10px;padding:12px 16px;padding-bottom:max(12px,env(safe-area-inset-bottom));background:#fff;border-top:1px solid #dcdff0}
+.sf .btn{flex:1}
+.btn{border:1.5px solid var(--indigo);background:#fff;color:var(--indigo);border-radius:12px;padding:11px 14px;font-weight:600;font-size:.95rem;cursor:pointer}
+.btn.primary{background:var(--indigo);color:#fff}
+.btn.gold{background:var(--gold);border-color:var(--gold);color:#2a1d02}
+.btn.danger{color:var(--danger);border-color:var(--danger)}
+.row-btns{display:flex;flex-wrap:wrap;gap:8px}
+.row-btns .btn{flex:1 1 140px}
+
+label{display:flex;flex-direction:column;gap:5px;font-size:.86rem;font-weight:600;color:var(--indigo)}
+label.chk{flex-direction:row;align-items:center;gap:10px}
+label.chk input{width:20px;height:20px}
+input,select,textarea{width:100%;font:inherit;font-weight:400;color:var(--ink);padding:10px;border:1.5px solid #b9bfe0;border-radius:10px;background:#fff}
+input.bad{border-color:var(--danger)}
+.card,.join,.chip{touch-action:manipulation}
+label small{font-weight:400;color:var(--muted);font-size:.78rem}
+.err{color:var(--danger);font-size:.86rem;min-height:1em}
+.pick{align-items:center;cursor:pointer;gap:6px;position:relative}
+.ov{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0;border:0;font-size:0}
+.pick #pf-prev{display:block}
+.pick-t{font-size:.84rem;color:var(--muted);font-weight:600}
+.sil{width:96px;height:96px;border-radius:50%;background:var(--tint);display:flex;align-items:flex-end;justify-content:center;overflow:hidden;border:2px dashed #9aa2d6}
+
+.hd{display:flex;gap:14px;align-items:center}
+.hd h3{margin:0 0 4px;font:700 1.4rem/1.15 var(--serif)}
+.hd p{margin:0;color:var(--muted);font-size:.92rem}
+.pair{display:flex}
+.pair .ph{border:3px solid var(--paper)}
+.pair .ph+.ph{margin-left:-18px}
+.facts{margin:0;background:#fff;border-radius:12px;border:1px solid #dcdff0;padding:4px 14px}
+.facts div{display:flex;gap:12px;padding:9px 0;border-bottom:1px solid #eceef8}
+.facts div:last-child{border-bottom:0}
+.facts dt{flex:0 0 96px;color:var(--muted);font-size:.86rem}
+.facts dd{margin:0;flex:1;white-space:pre-wrap;word-break:break-word}
+h4{margin:0;font:700 1rem var(--serif);color:var(--indigo)}
+.sec{display:flex;flex-direction:column;gap:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:flex;align-items:center;gap:8px;background:#fff;border:1.5px solid #c9cee9;border-radius:12px;padding:6px 12px 6px 6px;cursor:pointer;text-align:left}
+.chip b{display:block;font:700 .88rem var(--serif)}
+.chip small{color:var(--muted);font-size:.76rem}
+.chip.fam{background:var(--gold-soft);border-color:var(--gold)}
+.strip{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
+.strip button{flex:none;border:0;padding:0;background:none;scroll-snap-align:start;cursor:pointer}
+.strip img{width:112px;height:86px;object-fit:cover;border-radius:10px;display:block}
+.empty{color:var(--muted);font-size:.9rem;margin:0}
+
+.welcome{max-width:460px;margin:0 auto;padding:56px 24px;display:flex;flex-direction:column;gap:16px}
+.welcome h2{margin:0;font:700 2rem/1.15 var(--serif);color:var(--indigo)}
+.welcome p{margin:0;line-height:1.5;color:var(--muted)}
+.link{background:none;border:0;color:var(--indigo);text-decoration:underline;padding:8px;cursor:pointer;font-size:.92rem}
+
+.dbox{background:#fff;border-radius:16px;padding:20px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:16px}
+.dbox p{margin:0;line-height:1.45}
+.dbox .actions{display:flex;gap:10px}.dbox .actions .btn{flex:1}
+
+.lb{position:fixed;inset:0;background:#0a0d24;z-index:70;display:flex;flex-direction:column;color:#fff;touch-action:pan-y}
+.lb-top{display:flex;justify-content:space-between;align-items:center;padding:12px;padding-top:max(12px,env(safe-area-inset-top));gap:8px;font-size:.9rem}
+.lb-btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.lb-btns button{background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:10px;padding:8px 12px;font-weight:600;cursor:pointer}
+.lb-img{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:4px}
+.lb-img img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px}
+.lb-cap{min-height:3.2em;padding:10px 16px 18px;text-align:center;font:italic 1rem/1.35 var(--serif)}
+.lb-nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;border:0;border-radius:12px;background:rgba(255,255,255,.14);color:#fff;font-size:2rem;cursor:pointer}
+.lb-nav.prev{left:6px}.lb-nav.next{right:6px}
+
+#toast{pointer-events:none;position:fixed;left:12px;right:12px;bottom:max(16px,env(safe-area-inset-bottom));z-index:95;background:#141a33;color:#fff;border-radius:12px;padding:12px 14px;font-size:.92rem;line-height:1.4;display:none;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:520px;margin:0 auto}
+#toast.show{display:block}
+@media print{header,#note,.hint{display:none}body{overflow:visible}#root{overflow:visible}}
+
+#srch,.sb select{width:100%;padding:12px;border:1.5px solid #c9cee9;border-radius:12px;font:inherit;background:#fff;color:var(--ink);box-sizing:border-box}
+.sb label{display:flex;flex-direction:column;gap:6px;font-weight:600}
+.found{outline:4px solid var(--gold);outline-offset:3px;animation:foundp 1.1s ease 4}
+@keyframes foundp{50%{outline-color:transparent}}
+.ev-g{font:700 .78rem var(--sans);text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:8px 0 0}
+.ev{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:1.5px solid #c9cee9;border-radius:12px;padding:10px 12px;cursor:pointer;touch-action:manipulation}
+.ev .ico{font-size:1.5rem}.ev b{display:block;font:700 .92rem var(--serif)}.ev small{color:var(--muted)}
+.ev .when{margin-left:auto;font-weight:700;color:var(--indigo);font-size:.8rem;white-space:nowrap}
+.rel-card{background:var(--gold-soft);border:1.5px solid var(--gold);border-radius:14px;padding:6px 14px 12px}
+.rel-card p{font:700 1.02rem/1.4 var(--serif);margin:10px 0 0}.rel-card small{color:var(--muted)}
+#printarea{display:none}
+#printarea,#printarea *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pp{font-family:var(--serif);color:#111;background:#fff}
+.pp-h{font:700 .85rem var(--sans);text-transform:uppercase;letter-spacing:.1em;color:#555;border-bottom:2px solid #1f2b63;padding-bottom:6px;margin-bottom:14px}
+.pp-top{display:flex;gap:16px;align-items:center;margin-bottom:12px}.pp h1{margin:0;font-size:1.7rem}.pp h3{margin:18px 0 8px}
+.pp-ph{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.pp-ph figure{margin:0;break-inside:avoid}.pp-ph img{width:100%;height:150px;object-fit:cover;border-radius:6px}.pp-ph figcaption{font-size:.8rem;color:#555}
+.pp-f{margin-top:24px;font:.8rem var(--sans);color:#666;border-top:1px solid #ccc;padding-top:6px}
+.pp .tree{padding:6px;min-width:0}
+@media print{body>*:not(#printarea){display:none!important}#printarea{display:block!important}html,body{height:auto!important;overflow:visible!important;display:block!important;background:#fff!important}}
+.phr{counter-reset:n;list-style:none;padding:0;margin:12px 0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.phr li{counter-increment:n;background:var(--gold-soft);border:1.5px solid var(--gold);border-radius:10px;padding:9px 10px;font:700 1.05rem var(--serif)}
+.phr li::before{content:counter(n) ". ";color:var(--muted);font-weight:400}
+
+details.acc{border:1.5px solid #c9cee9;border-radius:14px;background:#fff;overflow:hidden}
+details.acc>summary{list-style:none;cursor:pointer;padding:14px 16px;font:700 1rem var(--serif);color:var(--indigo);display:flex;align-items:center;gap:8px}
+details.acc>summary::-webkit-details-marker{display:none}
+details.acc>summary::after{content:"\25BE";margin-left:auto;transition:transform .2s}
+details.acc[open]>summary::after{transform:rotate(180deg)}
+.accb{padding:0 16px 16px;display:flex;flex-direction:column;gap:10px}
+.st{font:600 .72rem var(--sans);border-radius:99px;padding:2px 8px;background:var(--tint)}
+.st.on{background:#d7f0e0;color:#1c6b3d}
+.swatches{display:flex;gap:8px;flex-wrap:wrap}
+.sw{width:64px;height:48px;border-radius:12px;border:2px solid #c9cee9;font-size:.7rem;display:flex;align-items:flex-end;justify-content:center;padding:3px;cursor:pointer;color:#141a33}
+.sw.on{border-color:var(--indigo);box-shadow:0 0 0 2px var(--gold)}
+.card.blood{border-color:#2e9e5b;box-shadow:0 0 0 1px rgba(46,158,91,.3)}
+:root[data-bg=cream]{--paper:#fbf6e9;--tint:#efe6cc}
+:root[data-bg=sky]{--paper:#eaf4fb;--tint:#d3e7f5}
+:root[data-bg=mint]{--paper:#eaf6ee;--tint:#d0ebd9}
+:root[data-bg=rose]{--paper:#fbeff1;--tint:#f4d9de}
+@media screen{
+:root[data-theme=dark]{--indigo:#aeb8ff;--indigo-2:#8a96f0;--tint:#2a3270;--ink:#e8ebff;--paper:#10142c;--gold:#d8a73a;--gold-soft:#3a3016;--line:#5a639f;--muted:#a3abd6;--danger:#ff7a6e;color-scheme:dark}
+:root[data-theme=dark][data-bg=cream]{--paper:#1d1a12}
+:root[data-theme=dark][data-bg=sky]{--paper:#0e1c2a}
+:root[data-theme=dark][data-bg=mint]{--paper:#0e1f17}
+:root[data-theme=dark][data-bg=rose]{--paper:#26141a}
+html[data-theme=dark] header{background:#0a0e24}
+html[data-theme=dark] #note{color:var(--ink)}
+html[data-theme=dark] :is(.card,.btn,.chip,.sh,.sf,.facts,.dbox,.ev,details.acc,input,select,textarea){background:#1a2045;border-color:#38417f;color:var(--ink)}
+html[data-theme=dark] #srch{background:#1a2045;border-color:#38417f;color:var(--ink)}
+html[data-theme=dark] .btn.primary{background:#4a5bd0;border-color:#4a5bd0;color:#fff}
+html[data-theme=dark] .btn.gold{background:var(--gold);border-color:var(--gold);color:#2a1d02}
+html[data-theme=dark] .btn.danger{color:var(--danger);border-color:var(--danger)}
+html[data-theme=dark] .card.gone{background:#2a2818;border-color:var(--gold)}
+html[data-theme=dark] .card.blood{border-color:#4cc47f;box-shadow:0 0 0 1px rgba(76,196,127,.35)}
+html[data-theme=dark] .chip.fam{background:var(--gold-soft);border-color:var(--gold)}
+html[data-theme=dark] .facts div{border-bottom-color:#2d3568}
+html[data-theme=dark] #root{background-image:radial-gradient(circle at 1px 1px,rgba(255,255,255,.07) 1.2px,transparent 0)}
+html[data-theme=dark] #toast{background:#e8ebff;color:#141a33}
+html[data-theme=dark] .st.on{background:#1d4a31;color:#bfeccf}
+html[data-theme=dark] .sw{border-color:#38417f}
+}
+@media print{#printarea:empty{display:block!important}#printarea:empty::before{content:"To print, enter the password inside the app and use its print button.";font:1rem system-ui;color:#333}}
+.sheet{max-height:92vh;max-height:92dvh}
+.sb{min-height:0;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.sb>*{flex:none}
+
+html[data-line=medium]{--lw:3px;--lm:-1.5px;--lx:1.5px;--ah:10px}
+html[data-line=thick]{--lw:5px;--lm:-2.5px;--lx:2.5px;--ah:12px}
+html[data-line=xthick]{--lw:8px;--lm:-4px;--lx:4px;--ah:14px}
+html[data-arrows=on] .tree ul ul>li>.card,html[data-arrows=on] .tree ul ul>li>.couple{position:relative}
+html[data-arrows=on] .tree ul ul>li>.card::before,html[data-arrows=on] .tree ul ul>li>.couple::before{content:"";position:absolute;left:50%;top:calc(var(--ah,8px)*-1);transform:translateX(-50%);border-left:calc(var(--ah,8px)*.75) solid transparent;border-right:calc(var(--ah,8px)*.75) solid transparent;border-top:var(--ah,8px) solid var(--line);z-index:1;pointer-events:none}
+.chip.bio{width:100%;text-align:left}
+.chip small.snip{display:block;font-style:italic;color:var(--muted)}
+.bhd{display:flex;align-items:center;gap:12px}.bhd h3{margin:0}.bhd p{margin:2px 0 0;color:var(--muted)}
+.bio-box{background:#fff;border:1.5px solid #c9cee9;border-radius:14px;padding:14px 16px}
+.bio-text{white-space:pre-wrap;overflow-wrap:anywhere;font:1.02rem/1.65 var(--serif)}
+.bio-na{font:700 1.15rem var(--serif);margin:0 0 4px}
+#bsrch,#besrch,#bf-by{width:100%;padding:12px;border:1.5px solid #c9cee9;border-radius:12px;font:inherit;background:#fff;color:var(--ink);box-sizing:border-box}
+#bf-text{width:100%;padding:12px;border:1.5px solid #c9cee9;border-radius:12px;font:1rem/1.5 var(--serif);background:#fff;color:var(--ink);box-sizing:border-box;resize:vertical}
+@media screen{
+html[data-theme=dark] .bio-box,html[data-theme=dark] #bsrch,html[data-theme=dark] #besrch,html[data-theme=dark] #bf-by,html[data-theme=dark] #bf-text{background:#1a2045;border-color:#38417f;color:var(--ink)}
+}
+
+.sb input[data-q],.sb textarea[data-q],.sb select[data-q]{width:100%;padding:11px;border:1.5px solid #c9cee9;border-radius:12px;font:inherit;background:#fff;color:var(--ink);box-sizing:border-box}
+.sb textarea[data-q]{resize:vertical}
+.sb label small{color:var(--muted);font-weight:400}
+.tgf{border:0;padding:0;margin:0}.tgf legend{font-weight:600;color:var(--indigo);margin-bottom:8px;padding:0}
+.tg{display:inline-flex;margin:0 6px 8px 0;position:relative}.tg input{position:absolute;opacity:0;pointer-events:none}
+.tg span{padding:8px 13px;border:1.5px solid #c9cee9;border-radius:99px;background:#fff;font-size:.9rem;cursor:pointer;color:var(--ink)}
+.tg input:checked+span{background:var(--indigo);color:#fff;border-color:var(--indigo)}
+.tg input:focus-visible+span{outline:3px solid var(--gold)}
+.bar{height:6px;background:var(--tint);border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--gold);transition:width .25s}
+@media screen{
+html[data-theme=dark] .sb input[data-q],html[data-theme=dark] .sb textarea[data-q],html[data-theme=dark] .sb select[data-q],html[data-theme=dark] .tg span{background:#1a2045;border-color:#38417f;color:var(--ink)}
+html[data-theme=dark] .tg input:checked+span{background:#4a5bd0;border-color:#4a5bd0;color:#fff}
+}
+
+/* names: never break a word in the middle; long words shrink to fit instead */
+.card .nm{word-break:normal;overflow-wrap:normal;hyphens:none;min-width:0;max-width:100%}
+.card .nee{font:italic .72rem/1.15 var(--serif);color:var(--muted);min-width:0;max-width:100%;word-break:normal;overflow-wrap:normal}
+.hd .nee{display:block;font:italic .95rem/1.3 var(--serif);color:var(--muted)}
+/* all-families slideshow */
+.ss-title{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px 28px;gap:12px;animation:ssfade .8s ease both}
+.ss-title small{letter-spacing:.14em;text-transform:uppercase;opacity:.7;font-size:.78rem}
+.ss-title h2{margin:0;font:700 clamp(1.5rem,6.5vw,2.8rem)/1.25 var(--serif);overflow-wrap:normal;word-break:normal}
+.ss-title h2 i{display:block;font-size:.55em;font-weight:400;opacity:.8;margin:.2em 0}
+.ss-title p{margin:0;opacity:.7}
+.lb-cap b{display:block;font:600 .8rem var(--sans);letter-spacing:.06em;opacity:.65;margin-top:4px;font-style:normal}
+@keyframes ssfade{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+
+.arr{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.arr-i{position:relative;border:2px solid #c9cee9;border-radius:10px;overflow:hidden;background:#fff}
+.arr-i img{display:block;width:100%;height:78px;object-fit:cover;pointer-events:none}
+.arr-i b{position:absolute;left:4px;top:4px;background:rgba(10,13,36,.75);color:#fff;border-radius:99px;min-width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-size:.72rem}
+.arr-h{position:absolute;right:3px;top:3px;width:34px;height:34px;border:0;border-radius:8px;background:rgba(255,255,255,.9);color:var(--indigo);font-size:1.2rem;touch-action:none;cursor:grab}
+.arr-m{display:flex}.arr-m button{flex:1;border:0;border-top:1px solid #c9cee9;background:var(--tint);color:var(--indigo);font-size:1.3rem;padding:4px 0;cursor:pointer}
+.arr-i.drag{opacity:.45}.arr-i.over{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+</style>
+</head>
+<body>
+<header>
+  <button class="ttl" id="title" aria-label="Rename family tree">Family Tree</button>
+  <button class="ib" id="theme" aria-label="Switch to dark mode">☾</button>
+  <button class="ib txt" id="find" aria-label="Find a person">Find</button>
+  <button class="ib" id="zout" aria-label="Zoom out">−</button>
+  <button class="ib" id="zin" aria-label="Zoom in">+</button>
+  <button class="ib txt" id="lock" aria-label="Lock editing" hidden="">Lock</button>
+  <button class="ib txt" id="menu">Menu</button>
+</header>
+<button id="note"></button>
+<main id="root"></main>
+<div id="modal" class=""></div>
+<div id="layers"></div><div id="printarea"></div>
+<div id="dlg" class=""></div>
+<div id="toast" role="status" class="">Editing is locked.</div>
+<input type="file" id="restore" accept=".json,application/json" hidden="">
+<script id="seed" type="application/json">null</script>
+
+<script>
+(function(){
+'use strict';
+/* ===== ONLINE SHARING SETUP: paste your two Firebase values between the quotes, then save the file ===== */
+const CLOUD={apiKey:'',databaseURL:''};
+/* ========================================================================================================= */
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
+
+/* ---------- state ---------- */
+let PWMEM='',TOKEN='',TOKEN_EXP=0,FTOKEN='',FTOKEN_EXP=0,SY={ru:{},rd:{},pu:{},rmu:0,last:0,rt:'',fk:'',acc:false},SNAP={},SYNCP=null,syncAgain=false,SYNCERR='',CLOUDMSG='',BADN=0,syncT=null;
+let EDIT=false, S=null, KEY='tree-main', PERSIST=false, VIEW=null, zoom=1, saveT=null, firstRender=true, userZoomed=false, lastFitW=0;
+const emptyState=()=>({id:uid(),title:'',rootFamily:null,people:{},families:{},savedAt:0,lastBackup:0,u:{},del:{},mu:0,cloud:false});
+const blank=()=>({id:'',name:'',call:'',gender:'M',dob:'',dead:false,dod:'',maiden:'',hometown:'',religion:'',qual:'',certs:'',address:'',occupation:'',phone:'',notes:'',photo:'',photos:[],parentFamily:null,families:[]});
+function normalize(s){
+  s.people=s.people||{}; s.families=s.families||{}; s.u=s.u||{}; s.del=s.del||{}; s.mu=s.mu||0;
+  Object.values(s.people).forEach(p=>{p.photos=p.photos||[];p.families=p.families||[];['maiden','hometown','religion','qual','certs'].forEach(k=>{if(p[k]==null)p[k]='';});});
+  Object.values(s.families).forEach(f=>{f.photos=f.photos||[];f.children=f.children||[];});
+  return s;
+}
+
+/* ---------- storage (IndexedDB, with backup files for safety) ---------- */
+function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('family-tree-heirloom',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+async function dbGet(k){const d=await idb();return new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});}
+async function dbSet(k,v){const d=await idb();return new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);});}
+function save(){S.savedAt=Date.now();clearTimeout(saveT);saveT=setTimeout(async()=>{stampChanges();try{await dbSet(KEY,toStore());PERSIST=true;}catch(e){PERSIST=false;}updateNote();if(S.cloud)schedSync();},300);}
+
+/* ---------- dates ---------- */
+function parse(d){if(!d)return null;const a=d.split('-').map(Number);if(a.length<3||a.some(isNaN))return null;return new Date(a[0],a[1]-1,a[2]);}
+function fmt(d){const x=parse(d);return x?x.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}):'';}
+function yearsBetween(a,b){let y=b.getFullYear()-a.getFullYear();if(b.getMonth()<a.getMonth()||(b.getMonth()===a.getMonth()&&b.getDate()<a.getDate()))y--;return y;}
+function ageText(p){
+  const b=parse(p.dob);if(!b)return '';
+  const e=p.dod?parse(p.dod):new Date();if(!e||e<b)return '';
+  let y=e.getFullYear()-b.getFullYear(),m=e.getMonth()-b.getMonth();
+  if(e.getDate()<b.getDate())m--;
+  if(m<0){y--;m+=12;}
+  if(y<1)return m<1?'Newborn':m+(m>1?' months':' month');
+  return y+(y>1?' years':' year');
+}
+const isDead=p=>!!(p.dead||p.dod);
+function subline(p){
+  const b=parse(p.dob),d=parse(p.dod);
+  if(isDead(p)){if(b&&d)return b.getFullYear()+' – '+d.getFullYear();if(d)return 'Died '+d.getFullYear();return b?b.getFullYear()+' – ?':'Deceased';}
+  return b?ageText(p):'';
+}
+const ini=n=>String(n||'?').trim().split(/\s+/).slice(0,2).map(w=>w[0]||'').join('').toUpperCase();
+const first=n=>String(n||'').trim().split(/\s+/)[0]||'';
+const callName=p=>(p&&p.call)||first(p&&p.name);
+
+/* ---------- history-aware layers (so the phone Back button closes pop-ups) ---------- */
+const layers=[];let hist=true,ignorePop=0;
+function pushLayer(fn){layers.push(fn);if(hist){try{history.pushState({l:layers.length},'');}catch(e){hist=false;}}}
+function popLayer(){const c=layers.pop();if(!c)return;c();if(hist){ignorePop++;try{history.back();}catch(e){ignorePop--;}}}
+addEventListener('popstate',()=>{if(ignorePop>0){ignorePop--;return;}const c=layers.pop();if(c)c();});
+
+/* ---------- modal ---------- */
+let modalOpen=false;
+function modalCloser(){ARR='';modalOpen=false;VIEW=null;const m=$('#modal');m.classList.remove('open');m.innerHTML='';}
+function setModal(html){
+  const m=$('#modal');
+  m.innerHTML='<div class="sheet" role="dialog" aria-modal="true">'+html+'</div>';
+  if(!modalOpen){modalOpen=true;m.classList.add('open');pushLayer(modalCloser);}
+}
+function closeModal(){if(modalOpen&&layers[layers.length-1]===modalCloser)popLayer();}
+function refresh(){
+  if(!modalOpen||!VIEW)return;
+  const sb=$('#modal .sb');const y=sb?sb.scrollTop:0;
+  if(VIEW.t==='p')showPerson(VIEW.id);else showFamily(VIEW.id);
+  const nb=$('#modal .sb');if(nb)nb.scrollTop=y;
+}
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal();});
+
+/* ---------- small dialogs (no browser alert/prompt: they fail in some app wrappers) ---------- */
+function dialog(inner,onClick){
+  const d=$('#dlg');d.innerHTML='<div class="dbox">'+inner+'</div>';d.classList.add('open');
+  d.onclick=e=>{const b=e.target.closest('[data-d]');if(!b&&e.target!==d)return;const done=onClick(b?b.dataset.d:'0');if(done!==false){d.classList.remove('open');d.innerHTML='';}};
+}
+function askConfirm(msg,ok){return new Promise(res=>dialog('<p>'+esc(msg)+'</p><div class="actions"><button class="btn" data-d="0">Cancel</button><button class="btn danger" data-d="1">'+esc(ok||'Remove')+'</button></div>',v=>{res(v==='1');}));}
+function tell(msg){return new Promise(res=>dialog('<p>'+esc(msg)+'</p><div class="actions"><button class="btn primary" data-d="1">OK</button></div>',()=>{res();}));}
+function askText(label,val){return new Promise(res=>{dialog('<label>'+esc(label)+'<input id="dlg-in" value="'+esc(val||'')+'"></label><div class="actions"><button class="btn" data-d="0">Cancel</button><button class="btn primary" data-d="1">Save</button></div>',v=>{res(v==='1'?$('#dlg-in').value.trim():null);});setTimeout(()=>{const i=$('#dlg-in');if(i)i.focus();},50);});}
+
+/* ---------- toast + photo picker check ---------- */
+let toastT=null;
+function toast(msg,ms){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),ms||7000);}
+document.addEventListener('click',e=>{
+  const t=e.target;if(!t||!t.matches||!t.matches('input[type=file]'))return;
+  let opened=false;const on=()=>{opened=true;};
+  addEventListener('blur',on,{once:true});document.addEventListener('visibilitychange',on,{once:true});
+  setTimeout(()=>{removeEventListener('blur',on);document.removeEventListener('visibilitychange',on);
+    if(!opened&&document.visibilityState==='visible'&&document.hasFocus())toast('Your photo gallery did not open. This window may block file pickers. Open family-tree.html in Chrome, or in your installed app, and try again.',9000);},1800);
+},true);
+
+/* ---------- images ---------- */
+const WEBP_OK=(()=>{try{return document.createElement('canvas').toDataURL('image/webp').indexOf('data:image/webp')===0;}catch(e){return false;}})();
+const dataBytes=u=>{u=u||'';return Math.round((u.length-u.indexOf(',')-1)*0.75);};
+const fmtSize=b=>b>=1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
+/* shrink in steps of half so the result stays sharp, then draw onto white */
+function scaleCanvas(img,sx,sy,sw,sh,w,h){
+  let cur=img,cx=sx,cy=sy,cw=sw,ch=sh;
+  while(cw/2>w&&ch/2>h){
+    const t=document.createElement('canvas');t.width=Math.max(w,Math.round(cw/2));t.height=Math.max(h,Math.round(ch/2));
+    const g=t.getContext('2d');g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(cur,cx,cy,cw,ch,0,0,t.width,t.height);
+    cur=t;cx=0;cy=0;cw=t.width;ch=t.height;
+  }
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(cur,cx,cy,cw,ch,0,0,w,h);
+  return c;
+}
+function encodeImage(img,max,q,square,targetKB){
+  let sx=0,sy=0,sw=img.naturalWidth||img.width,sh=img.naturalHeight||img.height,w,h;
+  if(square){const s=Math.min(sw,sh);sx=(sw-s)/2;sy=(sh-s)*0.2;sw=sh=s;w=h=Math.min(max,s);}
+  else{const k=Math.min(1,max/Math.max(sw,sh));w=Math.max(1,Math.round(sw*k));h=Math.max(1,Math.round(sh*k));}
+  const mime=WEBP_OK?'image/webp':'image/jpeg';
+  let c=scaleCanvas(img,sx,sy,sw,sh,w,h),qq=q,out=c.toDataURL(mime,qq),tries=0;
+  while(targetKB&&dataBytes(out)>targetKB*1024&&tries<8){
+    if(qq>0.62)qq=Math.max(0.6,qq-0.05);
+    else{w=Math.max(1,Math.round(w*.88));h=Math.max(1,Math.round(h*.88));c=scaleCanvas(img,sx,sy,sw,sh,w,h);qq=0.72;}
+    out=c.toDataURL(mime,qq);tries++;
+  }
+  return out;
+}
+function readImage(file,max,q,square,targetKB){
+  return new Promise((res,rej)=>{
+    const fr=new FileReader();fr.onerror=rej;
+    fr.onload=()=>{const img=new Image();img.onerror=rej;img.onload=()=>{
+      try{
+        let out=encodeImage(img,max,q,square,targetKB);
+        const fits=Math.max(img.naturalWidth||img.width,img.naturalHeight||img.height)<=max;
+        /* a picture that is already small and sharp is kept exactly as it is */
+        if(!square&&fits&&/^image\/(jpeg|webp)$/.test(file.type||'')&&file.size<=dataBytes(out)&&(!targetKB||file.size<=targetKB*1024))out=fr.result;
+        res(out);
+      }catch(e){rej(e);}
+    };img.src=fr.result;};
+    fr.readAsDataURL(file);
+  });
+}
+const avatar=(p,cls)=>'<span class="ph '+(cls||'')+'">'+(p.photo?'<img src="'+esc(p.photo)+'" alt="">':esc(ini(p.name)))+'</span>';
+const BOXZ=[1,1.25,1.5],PHK=[1,1.4,1.8];
+function sizeFor(p){const u=(S&&S.ui)||{},all=u.sizeAll||{},o=(u.sizes&&u.sizes[p.id])||{};return {box:+(o.box!=null?o.box:(all.box||0)),photo:+(o.photo!=null?o.photo:(all.photo||0))};}
+function cardStyle(p){const z=sizeFor(p),bz=BOXZ[z.box]||1,pk=PHK[z.photo]||1;if(bz===1&&pk===1)return '';const ck=Math.max(1,(64*pk+22)/108);return ' style="'+(bz!==1?'zoom:'+bz+';':'')+(pk!==1?'--pk:'+pk+';--ck:'+ck.toFixed(3)+';':'')+'"';}
+const surname=n=>String(n||'').trim().split(/\s+/)[0]||'';
+/* Display name + "Nee" line. A daughter who marries takes her husband's surname; her own family name becomes "Nee ..." */
+function nameInfo(p){
+  if(!p)return {name:'',nee:''};
+  let name=String(p.name||''),nee=String(p.maiden||'').trim();
+  const words=name.trim().split(/\s+/);
+  if(p.gender==='F'&&p.parentFamily&&p.families&&p.families.length){
+    const pf=S.families[p.parentFamily],fa=pf&&S.people[pf.husband],fm=S.families[p.families[0]],hu=fm&&S.people[fm.husband];
+    const birth=surname(fa&&fa.name),husb=surname(hu&&hu.name);
+    if(birth&&husb){
+      if(!nee)nee=birth;
+      if(words[0].toLowerCase()===birth.toLowerCase()&&husb.toLowerCase()!==birth.toLowerCase())name=[husb].concat(words.slice(1)).join(' ');
+    }
+  }
+  return {name:name,nee:nee};
+}
+const dname=p=>nameInfo(p).name;
+function fitNames(){
+  const tr=$('#tree'),z0=tr?tr.style.zoom:'';if(tr)tr.style.zoom='1';
+  try{fitNames2();}finally{if(tr)tr.style.zoom=z0;}
+}
+function fitNames2(){
+  document.querySelectorAll('#tree .card .nm,#tree .card .nee').forEach(el=>{
+    el.style.fontSize='';el.style.overflowWrap='';
+    let fs=parseFloat(getComputedStyle(el).fontSize)||13,n=0;
+    while(el.scrollWidth>el.clientWidth+.5&&fs>7&&n<40){fs-=.5;el.style.fontSize=fs+'px';n++;}
+    if(el.scrollWidth>el.clientWidth+.5)el.style.overflowWrap='anywhere';
+  });
+}
+try{if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>fitNames());}catch(e){}
+function card(p){const ni=nameInfo(p);return '<button class="card'
++(showDetails()&&isDead(p)?' gone':'')+(BLOODSET.has(p.id)?' blood':'')+'" data-person="'+p.id+'"'+cardStyle(p)+'>'+avatar(p)+'<span class="nm">'+esc(ni.name)+'</span>'+(ni.nee?'<span class="nee">Nee '+esc(ni.nee)+'</span>':'')+'<span class="ag">'+esc(showDetails()?subline(p):'')+'</span></button>';}
+function sortKids(ids){return ids.filter(i=>S.people[i]).sort((a,b)=>{const x=parse(S.people[a].dob),y=parse(S.people[b].dob);return x&&y?x-y:0;});}
+function personNode(pid){const p=S.people[pid];if(!p)return '';return p.families.length?p.families.map(familyNode).join(''):'<li>'+card(p)+'</li>';}
+function familyNode(fid){
+  const f=S.families[fid],h=S.people[f.husband],w=S.people[f.wife];
+  const kids=sortKids(f.children).map(personNode).join('');
+  return '<li class="fam"><div class="couple">'+card(h)+'<button class="join" data-family="'+fid+'" aria-label="Open family of '+esc(h.name)+' and '+esc(w.name)+'">&#9829;</button>'+card(w)+'</div>'+(kids?'<ul>'+kids+'</ul>':'')+'</li>';
+}
+function render(){
+  computeBlood();applyChrome();
+  const root=$('#root');const sl=root.scrollLeft,st=root.scrollTop;
+  $('#title').textContent=S.title||'Family Tree';document.title=S.title||'Family Tree';
+  if(!S.rootFamily&&S.cloud){root.innerHTML='<div class="welcome"><h2>'+(CLOUDMSG?'Not opened yet':'Opening the family tree&hellip;')+'</h2><p>'+esc(CLOUDMSG||'Getting the latest copy.')+'</p><button class="btn primary" data-act="sync">Try again</button></div>';return;}
+  if(!S.rootFamily){
+    root.innerHTML='<div class="welcome"><h2>Begin your family&rsquo;s story</h2><p>Start with the father and mother. Then add their children. When a child marries, add the husband or wife, and their children go underneath, one generation after another.</p><button class="btn primary" data-act="start">Start with father and mother</button><button class="link" data-act="restore">Restore a saved tree</button></div>';
+    return;
+  }
+  root.innerHTML='<div class="hint">Tap a person to see their name and family. Tap the &#9829; between parents to see the couple and their children. For more, open Menu and tap Access details. To edit, double-tap a person (editing password needed). Use &minus; and + at the top to zoom.</div><div class="tree" id="tree" style="zoom:'+zoom+'"><ul>'+familyNode(S.rootFamily)+'</ul></div>';
+  fitNames();if(firstRender){fitZoom();root.scrollLeft=(root.scrollWidth-root.clientWidth)/2;root.scrollTop=0;firstRender=false;}else{root.scrollLeft=sl;root.scrollTop=st;}
+}
+function updateNote(){
+  const b=$('#note');let msg='';
+  if(!PERSIST)msg='This browser is not saving automatically. Tap here to save a backup file.';
+  else if(cloudOn()&&pendingCount()&&!PWMEM)msg='Some changes are waiting to upload. Double-tap a person, enter the password, and they will send.';
+  else if(S&&S.rootFamily&&Object.keys(S.people).length>=3&&Date.now()-(S.lastBackup||0)>30*864e5)msg='Save a backup file so this tree is never lost. Tap here.';
+  if(!msg&&UPD)msg='A newer version of the app is available. Tap here.';
+  b.textContent=msg;b.style.display=msg?'block':'none';
+}
+
+/* ---------- gallery + slideshow ---------- */
+let ARR='';
+function galleryHTML(kind,id,photos){
+  if(!showDetails())return '';
+  let h='<div class="sec"><h4>Photos'+(photos.length?' ('+photos.length+')':'')+'</h4>';
+  if(photos.length&&EDIT&&ARR===kind+':'+id){
+    h+='<p class="empty">Drag the &#9776; handle of a picture to a new place, or use the arrows. The slideshow shows the pictures in this order.</p><div class="arr" data-arr="'+kind+':'+id+'">'+photos.map((ph,i)=>'<div class="arr-i" data-i="'+i+'"><img src="'+esc(ph.src)+'" alt=""><b>'+(i+1)+'</b><button class="arr-h" aria-label="Drag to move picture '+(i+1)+'">&#9776;</button><div class="arr-m"><button data-act="ph-move" data-id="'+kind+':'+id+':'+i+':-1" aria-label="Move earlier"'+(i===0?' disabled':'')+'>&lsaquo;</button><button data-act="ph-move" data-id="'+kind+':'+id+':'+i+':1" aria-label="Move later"'+(i===photos.length-1?' disabled':'')+'>&rsaquo;</button></div></div>').join('')+'</div>';
+  }else if(photos.length){
+    h+='<div class="strip">'+photos.map((ph,i)=>'<button data-lb-open="'+kind+':'+id+':'+i+'" aria-label="Open photo '+(i+1)+'"><img src="'+esc(ph.src)+'" alt="'+esc(ph.cap||'')+'"></button>').join('')+'</div>';
+  }else h+='<p class="empty">No photos yet.</p>';
+  h+='<div class="row-btns">'+(photos.length?'<button class="btn" data-lb-open="'+kind+':'+id+':0:play">Play slideshow</button>':'')+(EDIT&&photos.length>1?'<button class="btn" data-act="arrange" data-id="'+kind+':'+id+'">'+(ARR===kind+':'+id?'Done arranging':'Arrange photos')+'</button>':'')+(EDIT?'<label class="btn" style="position:relative;overflow:hidden;flex-direction:row;justify-content:center;cursor:pointer;font-weight:600">Add photos<input class="ov" type="file" accept="image/*" multiple aria-label="Add photos" data-addphotos="'+kind+':'+id+'"></label>':'')+'</div></div>';
+  return h+musicRow(kind,id);
+}
+let SS=null,LB=null,MUS=null,MUTED=false,SLEEPMIN=0,WL=null,WLV=null;
+const lbOwner=()=>LB.kind==='p'?S.people[LB.id]:S.families[LB.id];
+function openLB(kind,id,i,play){
+  const o=kind==='p'?S.people[id]:S.families[id];if(!o||!o.photos.length)return;
+  LB={kind,id,i:i||0,timer:null};
+  const el=document.createElement('div');el.className='lb';el.id='lb';$('#layers').appendChild(el);
+  let sx=0;el.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;},{passive:true});
+  el.addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-sx;if(Math.abs(dx)>60)lbGo(dx<0?1:-1);});
+  pushLayer(closeLB);drawLB();if(play)lbPlay();
+}
+function drawLB(){
+  const el=$('#lb');if(!el||!LB)return;const o=lbOwner(),n=o.photos.length;
+  if(!n){popLayer();return;}
+  if(LB.i>=n)LB.i=n-1;if(LB.i<0)LB.i=0;const ph=o.photos[LB.i];
+  el.innerHTML='<div class="lb-top"><span>'+(LB.i+1)+' of '+n+'</span><span class="lb-btns"><button data-a="play">'+(LB.timer?'Pause':'Play')+'</button><button data-a="sleep">Auto-stop: '+(SLEEPMIN?SLEEPMIN+' min':'off')+'</button>'+(EDIT?'<button data-a="cap">Caption</button><button data-a="del">Delete</button>':'')+(lbOwner().music?'<button data-a="mute" aria-label="Sound on or off">'+(MUTED?'&#128263; Sound off':'&#128266; Sound on')+'</button>':'')+'<button data-a="close" aria-label="Close">&#10005;</button></span></div><div class="lb-img"><img src="'+esc(ph.src)+'" alt=""></div><div class="lb-cap">'+esc(ph.cap||'')+'</div>'+(n>1?'<button class="lb-nav prev" data-a="prev" aria-label="Previous photo">&lsaquo;</button><button class="lb-nav next" data-a="next" aria-label="Next photo">&rsaquo;</button>':'');
+}
+function lbGo(d){if(!LB)return;const n=lbOwner().photos.length;LB.i=(LB.i+d+n)%n;drawLB();}
+function lbPlay(){if(!LB)return;if(LB.timer){clearInterval(LB.timer);LB.timer=null;clearTimeout(LB.stopT);musicPause();wakeOff();}else{LB.timer=setInterval(()=>lbGo(1),3000);musicStart();wakeOn().then(ok=>toast(ok?'The screen will stay on while the slideshow plays.':'This phone may still switch the screen off. Set its screen timeout to a longer time.',3500));armSleep();}drawLB();}
+function closeLB(){musicStop();wakeOff();if(LB)clearTimeout(LB.stopT);if(LB&&LB.timer)clearInterval(LB.timer);const el=$('#lb');if(el)el.remove();LB=null;refresh();}
+async function lbAction(a){
+  if(!LB)return;
+  if((a==='cap'||a==='del')&&!EDIT)return;
+  if(a==='close')popLayer();
+  else if(a==='prev')lbGo(-1);
+  else if(a==='next')lbGo(1);
+  else if(a==='play')lbPlay();
+  else if(a==='mute'){MUTED=!MUTED;if(MUS)MUS.muted=MUTED;drawLB();}
+  else if(a==='sleep'){SLEEPMIN=SLEEPS[(SLEEPS.indexOf(SLEEPMIN)+1)%SLEEPS.length];if(LB.timer)armSleep();drawLB();}
+  else if(a==='cap'){const ph=lbOwner().photos[LB.i];const t=await askText('Caption for this photo',ph.cap);if(t!==null){ph.cap=t;save();drawLB();}}
+  else if(a==='del'){if(await askConfirm('Delete this photo?','Delete')){lbOwner().photos.splice(LB.i,1);save();drawLB();}}
+}
+
+
+function movePhoto(box,from,to){
+  const a=box.split(':'),o=a[0]==='p'?S.people[a[1]]:S.families[a[1]];
+  if(!EDIT||!o||!o.photos||from===to||from<0||to<0||from>=o.photos.length||to>=o.photos.length)return;
+  const x=o.photos.splice(from,1)[0];o.photos.splice(to,0,x);save();refresh();
+}
+let DRAG=null;
+function dragClear(){document.querySelectorAll('.arr-i.over,.arr-i.drag').forEach(x=>x.classList.remove('over','drag'));}
+document.addEventListener('pointerdown',e=>{
+  const h=e.target.closest&&e.target.closest('.arr-h');if(!h||!EDIT)return;
+  const tile=h.closest('.arr-i'),box=h.closest('[data-arr]');if(!tile||!box)return;
+  DRAG={from:+tile.dataset.i,box:box.dataset.arr,over:-1};tile.classList.add('drag');
+  try{h.setPointerCapture(e.pointerId);}catch(x){}e.preventDefault();
+});
+document.addEventListener('pointermove',e=>{
+  if(!DRAG)return;
+  const el=document.elementFromPoint(e.clientX,e.clientY),t2=el&&el.closest?el.closest('.arr-i'):null;
+  document.querySelectorAll('.arr-i.over').forEach(x=>x.classList.remove('over'));
+  const bx=t2&&t2.closest('[data-arr]');
+  if(bx&&bx.dataset.arr===DRAG.box){t2.classList.add('over');DRAG.over=+t2.dataset.i;}else DRAG.over=-1;
+});
+function dragEnd(){if(!DRAG)return;const d=DRAG;DRAG=null;dragClear();if(d.over>=0&&d.over!==d.from)movePhoto(d.box,d.from,d.over);}
+document.addEventListener('pointerup',dragEnd);
+document.addEventListener('pointercancel',()=>{DRAG=null;dragClear();});
+/*REL-START*/
+/* ===== how are we related ===== */
+function relUp(P,F,id){
+  const m={};m[id]=0;let cur=[id],d=0;
+  while(cur.length&&d<40){d++;const nx=[];
+    cur.forEach(x=>{const p=P[x],f=p&&p.parentFamily&&F[p.parentFamily];if(!f)return;
+      [f.husband,f.wife].forEach(q=>{if(q&&P[q]&&m[q]===undefined){m[q]=d;nx.push(q);}});});
+    cur=nx;}
+  return m;
+}
+function relKin(P,F,a,b){
+  const A=relUp(P,F,a),B=relUp(P,F,b);let best=null;
+  Object.keys(A).forEach(id=>{
+    if(B[id]===undefined)return;
+    const s=A[id]+B[id];
+    if(!best||s<best.s)best={s:s,da:A[id],db:B[id],ids:[id]};
+    else if(s===best.s&&A[id]===best.da)best.ids.push(id);
+  });
+  return best;
+}
+const relOrd=n=>n+(['th','st','nd','rd'][(n%100>=11&&n%100<=13)?0:(n%10<4?n%10:0)]);
+function relBlood(k,gender){
+  const g=(m,f)=>gender==='F'?f:m,da=k.da,db=k.db,gr=n=>'great-'.repeat(n);
+  if(da===0&&db===0)return 'the same person';
+  if(da===0)return db===1?g('father','mother'):gr(db-2)+'grand'+g('father','mother');
+  if(db===0)return da===1?g('son','daughter'):gr(da-2)+'grand'+g('son','daughter');
+  if(da===1&&db===1)return (k.ids.length<2?'half-':'')+g('brother','sister');
+  if(da===1)return gr(db-2)+g('uncle','aunt');
+  if(db===1)return (da===2?'':gr(da-3)+'grand')+g('nephew','niece');
+  const c=Math.min(da,db)-1,r=Math.abs(da-db);
+  return relOrd(c)+' cousin'+(r?' '+(r===1?'once':r===2?'twice':r+' times')+' removed':'');
+}
+function relSpouses(P,F,id){const p=P[id];return ((p&&p.families)||[]).map(fid=>{const f=F[fid];return f?(f.husband===id?f.wife:f.husband):null;}).filter(x=>x&&P[x]);}
+/* returns what comes after "A is ": e.g. "B's mother" or "the wife of B's uncle" ; null if no link */
+function relPhrase(P,F,a,b){
+  const A=P[a],B=P[b];if(!A||!B)return null;
+  if(a===b)return 'the same person';
+  const g=(m,f)=>A.gender==='F'?f:m,bn=B.name+'\u2019s ',sp=x=>P[x].gender==='F'?'wife':'husband';
+  let k=relKin(P,F,a,b);
+  if(k)return bn+relBlood(k,A.gender);
+  if(relSpouses(P,F,b).includes(a))return bn+g('husband','wife');
+  // A is blood relative of B's spouse
+  for(const s of relSpouses(P,F,b)){
+    const k2=relKin(P,F,a,s);if(!k2)continue;
+    if(k2.da===0&&k2.db===1)return bn+g('father-in-law','mother-in-law');
+    if(k2.da===1&&k2.db===1)return bn+g('brother-in-law','sister-in-law');
+    if(k2.db===0&&k2.da===1)return bn+g('stepson','stepdaughter');
+    if(k2.da===1&&k2.db===2)return bn+g('uncle','aunt')+' by marriage';
+    if(k2.da===2&&k2.db===1)return bn+g('nephew','niece')+' by marriage';
+    return 'the '+relBlood(k2,A.gender)+' of '+bn+sp(s)+' '+P[s].name;
+  }
+  // A's spouse is a blood relative of B
+  for(const s of relSpouses(P,F,a)){
+    const k3=relKin(P,F,s,b);if(!k3)continue;
+    if(k3.da===1&&k3.db===1)return bn+g('brother-in-law','sister-in-law');
+    if(k3.db===0&&k3.da===1)return bn+g('son-in-law','daughter-in-law');
+    if(k3.da===0&&k3.db===1)return bn+g('stepfather','stepmother');
+    if(k3.da===1&&k3.db===2)return bn+g('uncle','aunt')+' by marriage';
+    if(k3.da===2&&k3.db===1)return bn+g('nephew','niece')+' by marriage';
+    return 'the '+g('husband','wife')+' of '+bn+relBlood(k3,P[s].gender);
+  }
+  // both spouses related
+  for(const s of relSpouses(P,F,a))for(const t of relSpouses(P,F,b)){
+    const k4=relKin(P,F,s,t);if(k4)return 'connected to '+B.name+' through marriage ('+P[s].name+' is '+P[t].name+'\u2019s '+relBlood(k4,P[s].gender)+')';
+  }
+  return null;
+}
+function relSentence(P,F,a,b){const ph=relPhrase(P,F,a,b);return ph?P[a].name+' is '+ph:null;}
+function relCommon(P,F,a,b){const k=relKin(P,F,a,b);return k&&k.da+k.db>0&&k.da>0&&k.db>0?k.ids.map(x=>P[x].name):[];}
+/*REL-END*/
+
+/*FEAT-START*/
+/* ===== family tools: find, birthdays and anniversaries, related, print, music ===== */
+const modalHead=t=>'<div class="sh"><h2>'+t+'</h2><button class="x" data-close aria-label="Close">&#10005;</button></div>';
+function showFind(){
+  if(!showDetails()){toast('Enter the details password first.',3000);return;}
+  VIEW=null;
+  setModal(modalHead('Find a person')+'<div class="sb"><input id="srch" type="search" placeholder="Type a name" autocomplete="off" aria-label="Type a name"><div id="srch-res" class="chips"></div></div>');
+  findList('');setTimeout(()=>{const i=$('#srch');if(i)i.focus();},80);
+}
+function findList(q){
+  const box=$('#srch-res');if(!box)return;
+  const t=String(q||'').toLowerCase().split(/\s+/).filter(Boolean);
+  const list=Object.values(S.people).filter(p=>t.every(w=>((p.name||'')+' '+(p.call||'')).toLowerCase().includes(w))).sort((a,b)=>a.name.localeCompare(b.name));
+  box.innerHTML=list.slice(0,40).map(p=>'<button class="chip" data-find="'+p.id+'">'+avatar(p,'sm')+'<span><b>'+esc(p.name)+'</b></span></button>').join('')||'<p class="empty">No one with that name.</p>';
+}
+function jumpTo(id){
+  closeModal();
+  setTimeout(()=>{
+    const el=document.querySelector('.card[data-person="'+id+'"]');if(!el)return;
+    document.querySelectorAll('.found').forEach(x=>x.classList.remove('found'));
+    el.scrollIntoView({behavior:'smooth',block:'center',inline:'center'});
+    el.classList.add('found');setTimeout(()=>el.classList.remove('found'),5000);
+  },300);
+}
+/* ---- birthdays and anniversaries ---- */
+function nextOcc(ds,now){
+  const d=parse(ds);if(!d)return null;
+  const t=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  let dt=new Date(t.getFullYear(),d.getMonth(),d.getDate());
+  if(dt<t)dt=new Date(t.getFullYear()+1,d.getMonth(),d.getDate());
+  return {date:dt,days:Math.round((dt-t)/864e5),n:dt.getFullYear()-d.getFullYear()};
+}
+function eventsList(now){
+  const out=[];
+  Object.values(S.people).forEach(p=>{
+    if(isDead(p)||!p.dob)return;const o=nextOcc(p.dob,now);
+    if(o&&o.n>0)out.push({k:'b',id:p.id,days:o.days,date:o.date,name:p.name,sub:'Birthday \u00b7 turns '+o.n});
+  });
+  Object.values(S.families).forEach(f=>{
+    const h=S.people[f.husband],w=S.people[f.wife];
+    if(!f.marriage||!h||!w||isDead(h)||isDead(w))return;const o=nextOcc(f.marriage,now);
+    if(o&&o.n>0)out.push({k:'a',id:f.id,days:o.days,date:o.date,name:callName(h)+' & '+callName(w),sub:'Wedding anniversary \u00b7 '+o.n+(o.n===1?' year':' years')});
+  });
+  return out.sort((a,b)=>a.days-b.days||a.name.localeCompare(b.name));
+}
+function showEvents(){
+  VIEW=null;
+  if(!showDetails()){
+    setModal(modalHead('Birthdays and anniversaries')+'<div class="sb"><p class="empty">Birthdays and anniversaries use dates, and dates are protected. Tap Access details, enter the details password, then open this list again.</p>'+(S.cloud?'':'<button class="btn primary" data-act="access">Access details</button>')+'</div>');
+    return;
+  }
+  const list=eventsList(new Date());
+  const groups=[['Today',e=>e.days===0],['This week',e=>e.days>=1&&e.days<=7],['This month',e=>e.days>=8&&e.days<=30],['Later this year',e=>e.days>30]];
+  let h='';
+  groups.forEach(g=>{
+    const items=list.filter(g[1]);if(!items.length)return;
+    h+='<h4 class="ev-g">'+g[0]+'</h4>'+items.map(e=>'<button class="ev" '+(e.k==='b'?'data-person="':'data-family="')+e.id+'"><span class="ico">'+(e.k==='b'?'&#127874;':'&#128141;')+'</span><span><b>'+esc(e.name)+'</b><small>'+esc(e.date.toLocaleDateString('en-GB',{day:'numeric',month:'long'})+' \u00b7 '+e.sub)+'</small></span><span class="when">'+(e.days===0?'Today':e.days===1?'Tomorrow':'in '+e.days+' days')+'</span></button>').join('');
+  });
+  setModal(modalHead('Birthdays and anniversaries')+'<div class="sb">'+(h||'<p class="empty">No birthdays or anniversaries to show yet. Add dates of birth and marriage dates and they will appear here.</p>')+'</div>');
+}
+/* ---- how are we related ---- */
+function showRelated(a){
+  VIEW=null;
+  const ppl=Object.values(S.people).sort((x,y)=>x.name.localeCompare(y.name));
+  const opts=sel=>'<option value="">Choose a person</option>'+ppl.map(p=>'<option value="'+p.id+'"'+(p.id===sel?' selected':'')+'>'+esc(p.name)+'</option>').join('');
+  setModal(modalHead('How are we related?')+'<div class="sb"><label>First person<select id="rel-a">'+opts(a)+'</select></label><label>Second person<select id="rel-b">'+opts('')+'</select></label><div id="rel-res"><p class="empty">Choose two people to see how they are related.</p></div></div>');
+}
+function relShow(){
+  const a=$('#rel-a'),b=$('#rel-b'),box=$('#rel-res');if(!a||!b||!box)return;
+  if(!a.value||!b.value){box.innerHTML='<p class="empty">Choose two people to see how they are related.</p>';return;}
+  if(a.value===b.value){box.innerHTML='<p class="empty">That is the same person. Choose someone else.</p>';return;}
+  const s1=relSentence(S.people,S.families,a.value,b.value),s2=relSentence(S.people,S.families,b.value,a.value);
+  if(!s1){box.innerHTML='<p class="empty">No family connection was found between these two people in this tree.</p>';return;}
+  const c=relCommon(S.people,S.families,a.value,b.value);
+  box.innerHTML='<div class="rel-card"><p>'+esc(s1)+'.</p><p>'+esc(s2||'')+(s2?'.':'')+'</p>'+(c.length?'<small>They share '+(c.length>1?'ancestors: ':'the ancestor: ')+esc(c.join(' & '))+'</small>':'')+'</div>';
+}
+/* ---- print or save as PDF ---- */
+function printHTML(html,orient,measure){
+  let pa=$('#printarea');if(!pa){pa=document.createElement('div');pa.id='printarea';document.body.appendChild(pa);}
+  let st=$('#pgstyle');if(!st){st=document.createElement('style');st.id='pgstyle';document.head.appendChild(st);}
+  st.textContent='@page{size:A4 '+orient+';margin:12mm}';
+  pa.innerHTML=html;
+  if(measure)measure(pa);
+  const done=()=>{removeEventListener('afterprint',done);pa.innerHTML='';};
+  addEventListener('afterprint',done);
+  setTimeout(()=>{try{window.print();}catch(e){toast('Printing is not available here.');}},200);
+}
+function factRows(p){
+  const age=ageText(p);let ageRow='';
+  if(isDead(p))ageRow=row('Died',p.dod?fmt(p.dod)+(age?' (aged '+age+')':''):'Deceased');else if(age)ageRow=row('Age',age);
+  return row('Born',fmt(p.dob))+ageRow+row('Maiden name',p.maiden)+row('Home town',p.hometown)+row('Religion',p.religion)+row('Address',p.address)+row('Occupation',p.occupation)+row('Qualification',p.qual)+row('Certificates',p.certs)+row('Phone',p.phone)+row('About',p.notes);
+}
+function printPerson(id){
+  const p=S.people[id];if(!p||!showDetails())return;
+  const det=showDetails(),pf=p.parentFamily&&S.families[p.parentFamily];
+  let h='<div class="pp"><div class="pp-h">'+esc(S.title||'Family Tree')+'</div><div class="pp-top">'+avatar(p,'lg')+'<div><h1>'+esc(p.name)+'</h1>'+(p.call&&p.call!==first(p.name)?'<p>Known as '+esc(p.call)+'</p>':'')+'</div></div>';
+  if(det){const f=factRows(p);if(f)h+='<dl class="facts">'+f+'</dl>';}
+  const rows=[];
+  if(pf&&S.people[pf.husband]&&S.people[pf.wife])rows.push(['Parents',S.people[pf.husband].name+' & '+S.people[pf.wife].name]);
+  p.families.forEach(fid=>{
+    const f=S.families[fid],o=S.people[f.husband===id?f.wife:f.husband];if(!o)return;
+    rows.push([p.gender==='M'?'Wife':'Husband',o.name+(det&&f.marriage?' (married '+fmt(f.marriage)+')':'')]);
+    const kids=sortKids(f.children);if(kids.length)rows.push(['Children with '+callName(o),kids.map(k=>S.people[k].name).join(', ')]);
+  });
+  if(rows.length)h+='<dl class="facts">'+rows.map(r=>'<div><dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd></div>').join('')+'</dl>';
+  if(det&&hasBio(p))h+='<h3>'+bioKind(p.bioKind)+'</h3><p style="white-space:pre-wrap;line-height:1.55">'+esc(bioText(p))+'</p>';
+  if(det&&p.photos&&p.photos.length)h+='<h3>Photos</h3><div class="pp-ph">'+p.photos.slice(0,12).map(ph=>'<figure><img src="'+esc(ph.src)+'" alt=""><figcaption>'+esc(ph.cap||'')+'</figcaption></figure>').join('')+'</div>';
+  h+='<div class="pp-f">Printed '+new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})+(det?'':' \u00b7 names only')+'</div></div>';
+  printHTML(h,'portrait');
+}
+function printTree(){
+  const t=$('#tree');if(!showDetails())return;if(!t){toast('There is no tree to print yet.');return;}
+  closeModal();
+  const h='<div class="pp"><div class="pp-h">'+esc(S.title||'Family Tree')+'</div><div class="tree pp-tree" style="zoom:1">'+t.innerHTML+'</div><div class="pp-f">Printed '+new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})+(showDetails()?'':' \u00b7 names only')+'</div></div>';
+  printHTML(h,'landscape',pa=>{
+    const tr=pa.querySelector('.pp-tree');
+    pa.setAttribute('style','display:block;position:absolute;left:0;top:0;visibility:hidden;width:max-content');
+    const w=tr.scrollWidth;pa.removeAttribute('style');
+    tr.style.zoom=String(Math.min(1,1000/Math.max(w,1)));
+  });
+}
+/* ---- slideshow music ---- */
+function musicRow(kind,id){
+  const o=kind==='p'?S.people[id]:S.families[id],m=o&&o.music;
+  if(!m&&!EDIT)return '';
+  let h='<div class="sec"><h4>Slideshow music</h4><p class="empty">'+(m?'&#9835; '+esc(m.name):'No music added yet. It plays softly while the slideshow runs.')+'</p>';
+  if(EDIT)h+='<div class="row-btns"><label class="btn" style="position:relative;overflow:hidden;flex-direction:row;justify-content:center;cursor:pointer;font-weight:600">'+(m?'Change music':'Add music')+'<input class="ov" type="file" accept="audio/*" aria-label="Add music" data-addmusic="'+kind+':'+id+'"></label>'+(m?'<button class="btn danger" data-act="rm-music" data-id="'+kind+':'+id+'">Remove music</button>':'')+'</div>';
+  return h+'</div>';
+}
+function musicStart(){
+  if(!LB)return;const m=lbOwner().music;if(!m||!m.src)return;
+  if(!MUS){
+    try{
+      const parts=m.src.split(','),mt=(parts[0].match(/data:([^;]+)/)||[])[1]||'audio/mpeg';
+      MUS=new Audio(URL.createObjectURL(new Blob([b64d(parts[1])],{type:(m.type||mt)})));MUS.loop=true;MUS.volume=0.45;
+    }catch(e){MUS=null;return;}
+  }
+  MUS.muted=MUTED;
+  const pr=MUS.play();if(pr&&pr.catch)pr.catch(()=>toast('The music could not play. Try tapping Play again.',3500));
+}
+function musicPause(){if(MUS)MUS.pause();}
+function musicStop(){if(MUS){MUS.pause();try{URL.revokeObjectURL(MUS.src);}catch(e){}MUS=null;}}
+/*FEAT-END*/
+
+/* ===== update check (optional). The app never replaces itself; it only tells you a newer version exists ===== */
+const APP_VERSION='2026-12-08.2';
+let UPD=null;
+function updLink(){try{return localStorage.getItem('ft_upd_url')||'';}catch(e){return '';}}
+function updBase(u){u=String(u||'').trim();if(!/^https:\/\//i.test(u))return '';if(/\.html?$/i.test(u))u=u.replace(/[^\/]*$/,'');else if(!/\/$/.test(u))u+='/';return u;}
+async function checkUpdate(manual){
+  const base=updBase(updLink());
+  if(!base){if(manual)await tell('Paste the update link first. It starts with https://');return;}
+  if(navigator.onLine===false){if(manual)toast('You are offline. Try again when you have data.',3500);return;}
+  try{
+    const ac=new AbortController(),to=setTimeout(()=>ac.abort(),8000);
+    const r=await fetch(base+'version.json?t='+Date.now(),{cache:'no-store',signal:ac.signal});clearTimeout(to);
+    if(!r.ok)throw new Error('http');
+    const j=await r.json();
+    try{localStorage.setItem('ft_upd_t',String(Date.now()));}catch(e){}
+    if(j&&typeof j.version==='string'&&j.version>APP_VERSION)UPD={version:j.version.slice(0,40),notes:String(j.notes||'').slice(0,300),url:base};else UPD=null;
+    updateNote();
+    if(manual){toast(UPD?'A newer version is available.':'You already have the newest version.',4000);showMenu();}
+  }catch(e){if(manual)toast('Could not check for updates now. Check the link and your data, then try again.',5000);}
+}
+function updSection(){
+  const link=updLink();
+  return '<div class="sec"><h4>App updates</h4><p class="empty">Version '+esc(APP_VERSION)+'. '+(UPD?'':'The app never changes by itself. It only tells you when a newer version is ready.')+'</p>'+
+    (UPD?'<p><b>A newer version ('+esc(UPD.version)+') is available.</b>'+(UPD.notes?' '+esc(UPD.notes):'')+'</p><p class="empty">Before you update: save a backup file. Then open the new version and use "Restore from a backup file".</p><button class="btn primary" data-act="upd-open">Get the new version</button>':'')+
+    '<label>Update link<input id="upd-link" autocomplete="off" inputmode="url" placeholder="https://yourname.github.io/family-tree/" value="'+esc(link)+'"></label><div class="row-btns"><button class="btn" data-act="upd-save">Save link and check</button>'+(link?'<button class="btn" data-act="upd-check">Check now</button>':'')+'</div></div>';
+}
+
+/* ===== all-families slideshow (password protected) ===== */
+function genMusicRow(){
+  const m=S.genMusic;
+  let h='<p class="empty">'+(m?'&#9835; Music for the whole slideshow: '+esc(m.name):'No music chosen for the whole slideshow. If a family has its own music, that plays for them instead.')+'</p>';
+  if(EDIT)h+='<div class="row-btns"><label class="btn" style="position:relative;overflow:hidden;flex-direction:row;justify-content:center;cursor:pointer;font-weight:600">'+(m?'Change slideshow music':'Choose slideshow music')+'<input class="ov" type="file" accept="audio/*" aria-label="Choose slideshow music" data-addgenmusic="1"></label>'+(m?'<button class="btn danger" data-act="rm-genmusic">Remove music</button>':'')+'</div>';
+  else if(!m)h+='';
+  return h;
+}
+function ssGroups(){
+  const out=[],seenF=new Set(),seenP=new Set();
+  const ph=(o,isP)=>{if(!o)return [];if(isP){if(seenP.has(o.id))return [];seenP.add(o.id);}return (o.photos||[]).filter(x=>x&&x.src);};
+  function walk(fid){
+    const f=S.families[fid];if(!f||seenF.has(fid))return;seenF.add(fid);
+    const h=S.people[f.husband],w=S.people[f.wife];if(!h||!w)return;
+    const photos=[].concat(ph(f),ph(h,true),ph(w,true));
+    if(photos.length)out.push({title:dname(h)+' & '+dname(w),photos:photos,music:f.music||h.music||w.music||null});
+    sortKids(f.children).forEach(k=>{
+      const p=S.people[k];if(!p)return;
+      if(p.families.length)p.families.forEach(walk);
+      else{const pp=ph(p,true);if(pp.length)out.push({title:dname(p),photos:pp,music:p.music||null});}
+    });
+  }
+  walk(S.rootFamily);return out;
+}
+async function startAllSlides(){
+  if(SS)return;
+  if(!S.rootFamily){await tell('There is no family tree yet.');return;}
+  if(!S.enc&&!hasPw()&&!cloudOn()){await tell('The slideshow needs a password, and none has been created yet. Open Menu, tap Unlock editing, and create one first.');return;}
+  let dk=null;
+  const pw=await askPassword('Enter the password to play the family slideshow.',false,async c=>{
+    if(S.enc){dk=(await unwrap('kv',c))||(await unwrap('ke',c));return !!dk;}
+    if(hasPw()&&checkPw(c))return true;
+    if(cloudOn()&&navigator.onLine!==false){
+      try{await authCall('signInWithPassword',{email:editorEmail(),password:c,returnSecureToken:true});return true;}catch(e){}
+      if(S.fk){try{await authCall('signInWithPassword',{email:famEmail(S.fk),password:c,returnSecureToken:true});return true;}catch(e){}}
+    }
+    return false;
+  });
+  if(pw===null)return;
+  let temp=false;
+  if(S.enc&&!PRIV){
+    DKMEM=dk;
+    if(!loadPriv()){DKMEM=null;await tell('The photos could not be unlocked.');return;}
+    temp=true;
+  }
+  const groups=ssGroups();
+  const done=()=>{if(temp&&!(EDIT||VIEWD))relock();};
+  if(!groups.length){done();await tell('No slide pictures have been added yet. Open a person or a couple, unlock editing, and add photos to them first.');return;}
+  const frames=[];
+  groups.forEach((g,gi)=>{frames.push({t:'title',g:gi});g.photos.forEach((ph,pi)=>frames.push({t:'photo',g:gi,p:pi}));});
+  SS={groups:groups,frames:frames,i:0,on:false,timer:null,stopT:null,temp:temp,musicG:-1};
+  const el=document.createElement('div');el.className='lb';el.id='ss';$('#layers').appendChild(el);
+  let sx=0;el.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;},{passive:true});
+  el.addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-sx;if(Math.abs(dx)>60)ssGo(dx<0?1:-1,true);});
+  pushLayer(closeSS);
+  ssPlay(true);
+}
+function ssDraw(){
+  const el=$('#ss');if(!el||!SS)return;
+  const f=SS.frames[SS.i],g=SS.groups[f.g];
+  const top='<div class="lb-top"><span>'+(f.t==='title'?'Family slideshow':esc(g.title)+' &middot; '+(f.p+1)+' of '+g.photos.length)+'</span><span class="lb-btns"><button data-s="play">'+(SS.on?'Pause':'Play')+'</button><button data-s="sleep">Auto-stop: '+(SLEEPMIN?SLEEPMIN+' min':'off')+'</button>'+((S.genMusic||g.music)?'<button data-s="mute" aria-label="Sound on or off">'+(MUTED?'&#128263; Sound off':'&#128266; Sound on')+'</button>':'')+'<button data-s="close" aria-label="Close">&#10005;</button></span></div>';
+  const nav='<button class="lb-nav prev" data-s="prev" aria-label="Previous">&lsaquo;</button><button class="lb-nav next" data-s="next" aria-label="Next">&rsaquo;</button>';
+  if(f.t==='title'){
+    el.innerHTML=top+'<div class="ss-title"><small>Photos of</small><h2>'+esc(g.title).replace(' &amp; ','<i>&amp;</i>')+'</h2><p>'+g.photos.length+(g.photos.length===1?' photo':' photos')+'</p></div>'+nav;
+  }else{
+    const ph=g.photos[f.p];
+    el.innerHTML=top+'<div class="lb-img"><img src="'+esc(ph.src)+'" alt=""></div><div class="lb-cap">'+esc(ph.cap||'')+'<b>'+esc(g.title)+'</b></div>'+nav;
+  }
+  ssMusic(f.g);
+}
+function ssMusic(gi){
+  if(!SS)return;
+  const key=S.genMusic?-2:gi;
+  if(SS.musicG!==key){musicStop();SS.musicG=key;}
+  const m=S.genMusic||SS.groups[gi].music;
+  if(!SS.on||!m||!m.src){musicPause();return;}
+  if(!MUS){
+    try{
+      const parts=m.src.split(','),mt=(parts[0].match(/data:([^;]+)/)||[])[1]||'audio/mpeg';
+      MUS=new Audio(URL.createObjectURL(new Blob([b64d(parts[1])],{type:(m.type||mt)})));MUS.loop=true;MUS.volume=0.45;
+    }catch(e){MUS=null;return;}
+  }
+  MUS.muted=MUTED;const pr=MUS.play();if(pr&&pr.catch)pr.catch(()=>{});
+}
+function ssSchedule(){
+  clearTimeout(SS.timer);SS.timer=null;
+  if(!SS.on)return;
+  const f=SS.frames[SS.i];
+  SS.timer=setTimeout(()=>ssGo(1),f.t==='title'?4500:3000);
+}
+function ssGo(d,manual){
+  if(!SS)return;
+  const n=SS.frames.length;SS.i=(SS.i+d+n)%n;
+  /* going back from a photo or forward past the end simply continues; the show restarts by itself */
+  ssDraw();ssSchedule();
+}
+function ssPlay(start){
+  if(!SS)return;
+  if(start||!SS.on){
+    SS.on=true;
+    wakeOn().then(ok=>{if(start)toast(ok?'The screen will stay on while the slideshow plays.':'This phone may still switch the screen off. Set its screen timeout to a longer time.',3500);});
+    ssArm();
+  }else{
+    SS.on=false;clearTimeout(SS.timer);SS.timer=null;clearTimeout(SS.stopT);SS.stopT=null;wakeOff();
+  }
+  ssDraw();ssSchedule();
+}
+function ssArm(){
+  if(!SS)return;clearTimeout(SS.stopT);SS.stopT=null;
+  if(SLEEPMIN&&SS.on)SS.stopT=setTimeout(()=>{if(SS){popLayer();toast('The slideshow stopped by the timer.',5000);}},SLEEPMIN*60000);
+}
+function closeSS(){
+  if(!SS)return;
+  clearTimeout(SS.timer);clearTimeout(SS.stopT);musicStop();wakeOff();
+  const temp=SS.temp;SS=null;
+  const el=$('#ss');if(el)el.remove();
+  if(temp&&!(EDIT||VIEWD))relock();else refresh();
+}
+function ssAction(a){
+  if(!SS)return;
+  if(a==='close')popLayer();
+  else if(a==='prev')ssGo(-1,true);
+  else if(a==='next')ssGo(1,true);
+  else if(a==='play')ssPlay(false);
+  else if(a==='mute'){MUTED=!MUTED;if(MUS)MUS.muted=MUTED;ssDraw();}
+  else if(a==='sleep'){SLEEPMIN=SLEEPS[(SLEEPS.indexOf(SLEEPMIN)+1)%SLEEPS.length];ssArm();ssDraw();}
+}
+
+
+/* ===== idle auto-lock, slideshow keep-awake ===== */
+let LASTACT=Date.now();
+function idleReset(){LASTACT=Date.now();}
+['pointerdown','keydown','touchstart','wheel','scroll'].forEach(ev=>addEventListener(ev,idleReset,{passive:true,capture:true}));
+function lockAll(){
+  if(!(EDIT||VIEWD))return;
+  const m=Math.max(1,+UIS().idle||5);
+  if(SS)popLayer();
+  if(LB)popLayer();
+  if(EDIT)lockEditing();
+  if(VIEWD){VIEWD=false;relock();}
+  render();closeModal();
+  toast('Locked automatically after '+m+(m===1?' minute':' minutes')+' without use.',6000);
+}
+function idleCheck(){
+  if(!(EDIT||VIEWD))return;
+  if(LB&&LB.timer||SS){idleReset();return;}
+  if(Date.now()-LASTACT>Math.max(1,+UIS().idle||5)*60000)lockAll();
+}
+setInterval(idleCheck,10000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')idleCheck();});
+document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.classList&&d.classList.contains('acc')){if(d.dataset.k==='acc')ACC_OPEN=d.open;else EDIT_OPEN=d.open;}},true);
+document.addEventListener('change',e=>{const t=e.target;if(t&&t.id==='idle-sel'){if(!EDIT)return;const m=+t.value||5;setUI('idle',m);idleReset();toast('Auto-lock set to '+m+(m===1?' minute':' minutes')+'.',3000);}});
+const NOSLEEP='data:video/webm;base64,GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAInEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHYTbuMU6uEElTDZ1OsggEeTbuMU6uEHFO7a1OsggIR7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsirXsYMPQkBNgI1MYXZmNjAuMTYuMTAwV0GNTGF2ZjYwLjE2LjEwMESJiECPQAAAAAAAFlSua8GuAQAAAAAAADjXgQFzxYgQr5P8tpTcs5yBACK1nIN1bmSIgQCGhVZfVlA4g4EBI+ODhA7msoDgibCBELqBEJqBAhJUw2f8c3OgY8CAZ8iaRaOHRU5DT0RFUkSHjUxhdmY2MC4xNi4xMDBzc9ZjwItjxYgQr5P8tpTcs2fIoUWjh0VOQ09ERVJEh5RMYXZjNjAuMzEuMTAyIGxpYnZweGfIoUWjiERVUkFUSU9ORIeTMDA6MDA6MDEuMDAwMDAwMDAwAB9DtnXt54EAo6OBAACAEAIAnQEqEAAQAABHCIWFiIWEiAICAAwNYAD+/6tQgKOVgQD6ALEBAAEQEAAYABhYL/QACAAAo5WBAfQAsQEAARAQABgAGFgv9AAIAACjlYEC7gCxAQABEBAAGAAYWC/0AAgAABxTu2uRu4+zgQC3iveBAfGCAZ/wgQM=';
+const SLEEPS=[0,15,30,60,120];
+let WAKE=false;
+async function wakeOn(){
+  WAKE=true;let ok=false;
+  try{
+    if(navigator.wakeLock&&navigator.wakeLock.request){
+      WL=await navigator.wakeLock.request('screen');
+      if(WL){ok=true;if(WL.addEventListener)WL.addEventListener('release',()=>{WL=null;if(WAKE&&(LB&&LB.timer||SS&&SS.on)&&document.visibilityState==='visible')wakeOn();});}
+    }
+  }catch(e){WL=null;}
+  /* second method, always used as well: a tiny silent video keeps many phones and app wrappers awake */
+  try{
+    if(!WLV){WLV=document.createElement('video');WLV.setAttribute('playsinline','');WLV.muted=true;WLV.loop=true;WLV.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:.02;pointer-events:none';WLV.src=NOSLEEP;document.body.appendChild(WLV);}
+    await WLV.play();if(!WLV.paused)ok=true;
+  }catch(e){}
+  return ok;
+}
+function wakeOff(){
+  WAKE=false;
+  try{if(WL){WL.release();WL=null;}}catch(e){WL=null;}
+  try{if(WLV){WLV.pause();WLV.remove();WLV=null;}}catch(e){WLV=null;}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(LB&&LB.timer||SS&&SS.on)&&WAKE&&!WL)wakeOn();});
+function armSleep(){
+  if(!LB)return;clearTimeout(LB.stopT);LB.stopT=null;
+  if(SLEEPMIN&&LB.timer)LB.stopT=setTimeout(()=>{if(LB&&LB.timer){lbPlay();toast('The slideshow stopped by the timer.',5000);}},SLEEPMIN*60000);
+}
+
+
+/* ===== wrong-password lockout and written recovery phrase ===== */
+let GUARD={f:0,s:0,u:0},guardP=null;
+function guardInit(){if(!guardP)guardP=dbGet(KEY+':guard').then(g=>{if(g&&typeof g==='object')GUARD=Object.assign({f:0,s:0,u:0},g);}).catch(()=>{});return guardP;}
+const guardSave=()=>{dbSet(KEY+':guard',GUARD).catch(()=>{});};
+const guardLeft=()=>Math.min(3600000,Math.max(0,GUARD.u-Date.now()));
+function fmtWait(ms){const m=Math.max(1,Math.ceil(ms/60000));if(m>=60){const h=Math.ceil(m/60);return h+(h===1?' hour':' hours');}return m+(m===1?' minute':' minutes');}
+function guardOk(){if(GUARD.f||GUARD.s||GUARD.u){GUARD={f:0,s:0,u:0};guardSave();}}
+function guardFail(){GUARD.f++;let w=0;if(GUARD.f>=5){GUARD.s++;GUARD.f=0;w=[5,15,60][Math.min(GUARD.s-1,2)]*60000;GUARD.u=Date.now()+w;}guardSave();return w;}
+const WORDS='abandon ability able about above absent absorb abstract absurd abuse access accident account accuse achieve acid acoustic acquire across act action actor actress actual adapt add addict address adjust admit adult advance advice aerobic affair afford afraid again age agent agree ahead aim air airport aisle alarm album alcohol alert alien all alley allow almost alone alpha already also alter always amateur amazing among amount amused analyst anchor ancient anger angle angry animal ankle announce annual another answer antenna antique anxiety any apart apology appear apple approve april arch arctic area arena argue arm armed armor army around arrange arrest arrive arrow art artefact artist artwork ask aspect assault asset assist assume asthma athlete atom attack attend attitude attract auction audit august aunt author auto autumn average avocado avoid awake aware away awesome awful awkward axis baby bachelor bacon badge bag balance balcony ball bamboo banana banner bar barely bargain barrel base basic basket battle beach bean beauty because become beef before begin behave behind believe below belt bench benefit best betray better between beyond bicycle bid bike bind biology bird birth bitter black blade blame blanket blast bleak bless blind blood blossom blouse blue blur blush board boat body boil bomb bone bonus book boost border boring borrow boss bottom bounce box boy bracket brain brand brass brave bread breeze brick bridge brief bright bring brisk broccoli broken bronze broom brother brown brush bubble buddy budget buffalo build bulb bulk bullet bundle bunker burden burger burst bus business busy butter buyer buzz cabbage cabin cable cactus cage cake call calm camera camp can canal cancel candy cannon canoe canvas canyon capable capital captain car carbon card cargo carpet carry cart case cash casino castle casual cat catalog catch category cattle caught cause caution cave ceiling celery cement census century cereal certain chair chalk champion change chaos chapter charge chase chat cheap check cheese chef cherry chest chicken chief child chimney choice choose chronic chuckle chunk churn cigar cinnamon circle citizen city civil claim clap clarify claw clay clean clerk clever click client cliff climb clinic clip clock clog close cloth cloud clown club clump cluster clutch coach coast coconut code coffee coil coin collect color column combine come comfort comic common company concert conduct confirm congress connect consider control convince cook cool copper copy coral core corn correct cost cotton couch country couple course cousin cover coyote crack cradle craft cram crane crash crater crawl crazy cream credit creek crew cricket crime crisp critic crop cross crouch crowd crucial cruel cruise crumble crunch crush cry crystal cube culture cup cupboard curious current curtain curve cushion custom cute cycle dad damage damp dance danger daring dash daughter dawn day deal debate debris decade december decide decline decorate decrease deer defense define defy degree delay deliver demand demise denial dentist deny depart depend deposit depth deputy derive describe desert design desk despair destroy detail detect develop device devote diagram dial diamond diary dice diesel diet differ digital dignity dilemma dinner dinosaur direct dirt disagree discover disease dish dismiss disorder display distance divert divide divorce dizzy doctor document dog doll dolphin domain donate donkey donor door dose double dove draft dragon drama drastic draw dream dress drift drill drink drip drive drop drum dry duck dumb dune during dust dutch duty dwarf dynamic eager eagle early earn earth easily east easy echo ecology economy edge edit educate effort egg eight either elbow elder electric elegant element elephant elevator elite else embark embody embrace emerge emotion employ empower empty enable enact end endless endorse enemy energy enforce engage engine enhance enjoy enlist enough enrich enroll ensure enter entire entry envelope episode equal equip era erase erode erosion error erupt escape essay essence estate eternal ethics evidence evil evoke evolve exact example excess exchange excite exclude excuse execute exercise exhaust exhibit exile exist exit exotic expand expect expire explain expose express extend extra eye eyebrow fabric face faculty fade faint faith fall false fame family famous fan fancy fantasy farm fashion fat fatal father fatigue fault favorite feature february federal fee feed feel female fence festival fetch fever few fiber fiction field figure file film filter final find fine finger finish fire firm first fiscal fish fit fitness fix flag flame flash flat flavor flee flight flip float flock floor flower fluid flush fly foam focus fog foil fold follow food foot force forest forget fork fortune forum forward fossil foster found fox fragile frame frequent fresh friend fringe frog front frost frown frozen fruit fuel fun funny furnace fury future gadget gain galaxy gallery game gap garage garbage garden garlic garment gas gasp gate gather gauge gaze general genius genre gentle genuine gesture ghost giant gift giggle ginger giraffe girl give glad glance glare glass glide glimpse globe gloom glory glove glow glue goat goddess gold good goose gorilla gospel gossip govern gown grab grace grain grant grape grass gravity great green grid grief grit grocery group grow grunt guard guess guide guilt guitar gun gym habit hair half hammer hamster hand happy harbor hard harsh harvest hat have hawk hazard head health heart heavy hedgehog height hello helmet help hen hero hidden high hill hint hip hire history hobby hockey hold hole holiday hollow home honey hood hope horn horror horse hospital host hotel hour hover hub huge human humble humor hundred hungry hunt hurdle hurry hurt husband hybrid ice icon idea identify idle ignore ill illegal illness image imitate immense immune impact impose improve impulse inch include income increase index indicate indoor industry infant inflict inform inhale inherit initial inject injury inmate inner innocent input inquiry insane insect inside inspire install intact interest into invest invite involve iron island isolate issue item ivory jacket jaguar jar jazz jealous jeans jelly jewel job join joke journey joy judge juice jump jungle junior junk just kangaroo keen keep ketchup key kick kid kidney kind kingdom kiss kit kitchen kite kitten kiwi knee knife knock know lab label labor ladder lady lake lamp language laptop large later latin laugh laundry lava law lawn lawsuit layer lazy leader leaf learn leave lecture left leg legal legend leisure lemon lend length lens leopard lesson letter level liar liberty library license life lift light like limb limit link lion liquid list little live lizard load loan lobster local lock logic lonely long loop lottery loud lounge love loyal lucky luggage lumber lunar lunch luxury lyrics machine mad magic magnet maid mail main major make mammal man manage mandate mango mansion manual maple marble march margin marine market marriage mask mass master match material math matrix matter maximum maze meadow mean measure meat mechanic medal media melody melt member memory mention menu mercy merge merit merry mesh message metal method middle midnight milk million mimic mind minimum minor minute miracle mirror misery miss mistake mix mixed mixture mobile model modify mom moment monitor monkey monster month moon moral more morning mosquito mother motion motor mountain mouse move movie much muffin mule multiply muscle museum mushroom music must mutual myself mystery myth naive name napkin narrow nasty nation nature near neck need negative neglect neither nephew nerve nest net network neutral never news next nice night noble noise nominee noodle normal north nose notable note nothing notice novel now nuclear number nurse nut oak obey object oblige obscure observe obtain obvious occur ocean october odor off offer office often oil okay old olive olympic omit once one onion online only open opera opinion oppose option orange orbit orchard order ordinary organ orient original orphan ostrich other outdoor outer output outside oval oven over own owner oxygen oyster ozone pact paddle page pair palace palm panda panel panic panther paper parade parent park parrot party pass patch path patient patrol pattern pause pave payment peace peanut pear peasant pelican pen penalty pencil people pepper perfect permit person pet phone photo phrase physical piano picnic picture piece pig pigeon pill pilot pink pioneer pipe pistol pitch pizza place planet plastic plate play please pledge pluck plug plunge poem poet point polar pole police pond pony pool popular portion position possible post potato pottery poverty powder power practice praise predict prefer prepare present pretty prevent price pride primary print priority prison private prize problem process produce profit program project promote proof property prosper protect proud provide public pudding pull pulp pulse pumpkin punch pupil puppy purchase purity purpose purse push put puzzle pyramid quality quantum quarter question quick quit quiz quote rabbit raccoon race rack radar radio rail rain raise rally ramp ranch random range rapid rare rate rather raven raw razor ready real reason rebel rebuild recall receive recipe record recycle reduce reflect reform refuse region regret regular reject relax release relief rely remain remember remind remove render renew rent reopen repair repeat replace report require rescue resemble resist resource response result retire retreat return reunion reveal review reward rhythm rib ribbon rice rich ride ridge rifle right rigid ring riot ripple risk ritual rival river road roast robot robust rocket romance roof rookie room rose rotate rough round route royal rubber rude rug rule run runway rural sad saddle sadness safe sail salad salmon salon salt salute same sample sand satisfy satoshi sauce sausage save say scale scan scare scatter scene scheme school science scissors scorpion scout scrap screen script scrub sea search season seat second secret section security seed seek segment select sell seminar senior sense sentence series service session settle setup seven shadow shaft shallow share shed shell sheriff shield shift shine ship shiver shock shoe shoot shop short shoulder shove shrimp shrug shuffle shy sibling sick side siege sight sign silent silk silly silver similar simple since sing siren sister situate six size skate sketch ski skill skin skirt skull slab slam sleep slender slice slide slight slim slogan slot slow slush small smart smile smoke smooth snack snake snap sniff snow soap soccer social sock soda soft solar soldier solid solution solve someone song soon sorry sort soul sound soup source south space spare spatial spawn speak special speed spell spend sphere spice spider spike spin spirit split spoil sponsor spoon sport spot spray spread spring spy square squeeze squirrel stable stadium staff stage stairs stamp stand start state stay steak steel stem step stereo stick still sting stock stomach stone stool story stove strategy street strike strong struggle student stuff stumble style subject submit subway success such sudden suffer sugar suggest suit summer sun sunny sunset super supply supreme sure surface surge surprise surround survey suspect sustain swallow swamp swap swarm swear sweet swift swim swing switch sword symbol symptom syrup system table tackle tag tail talent talk tank tape target task taste tattoo taxi teach team tell ten tenant tennis tent term test text thank that theme then theory there they thing this thought three thrive throw thumb thunder ticket tide tiger tilt timber time tiny tip tired tissue title toast tobacco today toddler toe together toilet token tomato tomorrow tone tongue tonight tool tooth top topic topple torch tornado tortoise toss total tourist toward tower town toy track trade traffic tragic train transfer trap trash travel tray treat tree trend trial tribe trick trigger trim trip trophy trouble truck true truly trumpet trust truth try tube tuition tumble tuna tunnel turkey turn turtle twelve twenty twice twin twist two type typical ugly umbrella unable unaware uncle uncover under undo unfair unfold unhappy uniform unique unit universe unknown unlock until unusual unveil update upgrade uphold upon upper upset urban urge usage use used useful useless usual utility vacant vacuum vague valid valley valve van vanish vapor various vast vault vehicle velvet vendor venture venue verb verify version very vessel veteran viable vibrant vicious victory video view village vintage violin virtual virus visa visit visual vital vivid vocal voice void volcano volume vote voyage wage wagon wait walk wall walnut want warfare warm warrior wash wasp waste water wave way wealth weapon wear weasel weather web wedding weekend weird welcome west wet whale what wheat wheel when where whip whisper wide width wife wild will win window wine wing wink winner winter wire wisdom wise wish witness wolf woman wonder wood wool word work world worry worth wrap wreck wrestle wrist write wrong yard year yellow you young youth zebra zero zone zoo'.split(' ');
+const normPhrase=t=>String(t||'').toLowerCase().replace(/[^a-z]+/g,' ').trim();
+function genPhrase(){const r=rnd(12),o=[];for(let i=0;i<6;i++)o.push(WORDS[((r[2*i]<<8)|r[2*i+1])&2047]);return o;}
+function showPhrase(ph){
+  return new Promise(res=>dialog('<p><b>Your recovery phrase</b></p><p>Write these 6 words on paper, in this order. Keep the paper safe at home, away from the phone. It is shown only once.</p><ol class="phr">'+ph.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ol><div class="actions"><button class="btn" data-d="0">Cancel</button><button class="btn primary" data-d="1">I have written it down</button></div>',v=>{res(v==='1');}));
+}
+async function makeRecovery(){
+  if(!S.enc||!DKMEM)return false;
+  for(;;){
+    const ph=genPhrase();
+    if(!await showPhrase(ph))return false;
+    let good=false,i=rnd(1)[0]%6;
+    for(let t=0;t<3&&!good;t++){
+      const a=await askText('To check your paper copy, type word number '+(i+1)+' of the phrase.','');
+      if(a===null)break;
+      good=a.trim().toLowerCase()===ph[i];
+      if(!good)await tell('That is not the right word. Look at the paper and try again.');
+    }
+    if(good){S.enc.kr=await wrapFor(ph.join(' '),dkBytes());save();return true;}
+    if(!await askConfirm('The recovery phrase was not saved. Try again with a new phrase?','Try again'))return false;
+  }
+}
+
+
+
+/*BIOC-START*/
+/* ===== the app writes the biography from the answers ===== */
+const BQ_CHILD=['happy and playful','strict and disciplined','humble and simple','full of hard work','full of laughter','full of adventure','shaped by faith','shaped by close family ties'];
+const BQ_VALUES=['honesty','hard work','respect for elders','faith in God','education','generosity','unity','hospitality'];
+const BQ_TRAITS=['hardworking','generous','honest','humble','prayerful','humorous','disciplined','caring','brave','wise','patient','friendly','hospitable','determined'];
+const BQ_HOBBIES=['reading','music','singing','football','farming','travelling','cooking','dancing','photography','writing','gardening','watching movies','business','volunteering'];
+const BQ_QUALS=[['First School Leaving Certificate','the First School Leaving Certificate'],['SSCE (WAEC/NECO)','the Senior School Certificate (WAEC/NECO)'],['OND','an Ordinary National Diploma (OND)'],['NCE','a Nigeria Certificate in Education (NCE)'],['HND','a Higher National Diploma (HND)'],['Bachelor\u2019s degree','a Bachelor\u2019s degree'],['Postgraduate Diploma','a Postgraduate Diploma'],['Master\u2019s degree','a Master\u2019s degree'],['PhD','a doctorate (PhD)'],['Trade or apprenticeship','training through a trade apprenticeship']];
+const BQ_FAITH={'Christianity':'the Christian faith','Islam':'the Islamic faith','Traditional religion':'traditional religion'};
+const BQ_STATUS=['Working','Self-employed or business owner','Retired','Studying','Homemaker'];
+function bqAnswered(p){const A=p&&p.bq;if(!A||typeof A!=='object')return false;return Object.keys(A).some(k=>Array.isArray(A[k])?A[k].some(x=>String(x).trim()):String(A[k]==null?'':A[k]).trim());}
+
+/* ===== writing polish: fixes common spelling, capital letters, grammar slips and repeats in what people typed ===== */
+const BP_ABBR=/\b(mr|mrs|ms|dr|prof|rev|pst|engr|alh|hon|sir|ltd|plc|inc|co|st|no|vs|etc|jr|sr|nig|govt|dept|e\.g|i\.e)\.$/i;
+const BP_S={find:'finds',tell:'tells',take:'takes',show:'shows',love:'loves',like:'likes',make:'makes',give:'gives',go:'goes',come:'comes',say:'says',play:'plays',work:'works',buy:'buys',bring:'brings',teach:'teaches',help:'helps',want:'wants',cook:'cooks',pray:'prays',read:'reads',write:'writes',sing:'sings',enjoy:'enjoys',care:'cares',do:'does',have:'has'};
+const BP_VERBS=Object.keys(BP_S).join('|');
+const BP_KIN='dad|mum|mom|mother|father|brother|sister|uncle|aunt|grandmother|grandfather|wife|husband|teacher|pastor';
+const BP_PART='nurture|bless|raise|train|educate|adopt|name|motivate|encourage|inspire|promote|employ|appoint|baptize|baptise|ordain|mentor|favour|honour|surround|guide|support|inspire|love|treat|disappoint|marry|call|shape|move|build|teach';
+const BP_PLUR='colleague|friend|classmate|sibling|brother|sister|teacher|lecturer|cousin|relative|neighbour|schoolmate|workmate|coursemate|member|person';
+function polishBio(text){
+  let s=String(text||'');
+  s=s.replace(/[ \t]+/g,' ').replace(/ +([,.;:!?])/g,'$1').replace(/([,;:])(?=[A-Za-z])/g,'$1 ');
+  /* pronoun I and common slips */
+  s=s.replace(/\bi\b(?!\.e)/g,'I').replace(/\bI(?=['’](m|ve|ll|d)\b)/g,'I');
+  s=s.replace(/\bmoreso\b,?/gi,'Moreover,').replace(/\bmore so\b(?=,? i )/gi,'Moreover,');
+  s=s.replace(/\bstill birth\b/gi,'stillbirth').replace(/\bafter stillbirth\b/gi,'after a stillbirth');
+  s=s.replace(/\bvideos games\b/gi,'video games').replace(/\bvideos game\b/gi,'video game');
+  s=s.replace(/\bfavorite\b/gi,'favourite').replace(/\bless privilege\b/gi,'less privileged').replace(/\bunder privilege\b/gi,'underprivileged');
+  s=s.replace(/\b(was|were|am|is|are|been|being)\s+(not\s+)?(raise|bless|nurture|train|educate|adopt|name|motivate|encourage|inspire|promote|employ|appoint|baptize|baptise|ordain|mentor|honour|guide|treat|disappoint|marry|shape|move|build|teach)\b(?!d|ed)/gi,(m,a,n,v)=>a+(n||' ')+(/e$/i.test(v)?v+'d':/y$/i.test(v)?v.slice(0,-1)+'ied':v==='teach'?'taught':v+'ed'));
+  s=s.replace(/\b(love|loves|like|likes|enjoy|enjoys|hate|prefer|started|begin|began) (write|read|sing|play|watch|cook|travel|dance|draw|paint|swim|run|cycle|sew|design|code|program|help|visit|listen|teach|pray|farm|dig|collect)\b(?!ing)/gi,(m,a,v)=>a+' '+(/e$/i.test(v)?v.slice(0,-1)+'ing':/^(run|swim)$/i.test(v)?v+v.slice(-1)+'ing':v+'ing'));
+  s=s.replace(/\bone of (my|the|our|his|her|their) (colleague|friend|classmate|sibling|brother|sister|teacher|lecturer|cousin|relative|neighbour|schoolmate|workmate|coursemate)\b(?!s)/gi,(m,a,b)=>'one of '+a+' '+b+'s');
+  s=s.replace(/\bafter left\b/gi,'after that, I left').replace(/\bonly him (cannot|can't|will not|does not|never)/gi,'He alone $1');
+  s=s.replace(/\bnot to rely on (\w+) but trust\b/gi,'not to rely on $1 but to trust').replace(/\bbut trust in God\b/gi,'but to trust in God');
+  s=s.replace(/\bas an? (ICT|IT|HR) /gi,'as an $1 ').replace(/\bas (ICT|IT|HR) (?=[a-z])/g,'as an $1 ');
+  s=s.replace(/\b(Microfinance|Commercial|Merchant|Savings|Community) bank\b/g,'$1 Bank');
+  s=s.replace(/\b(primary|secondary|nursery|tertiary) (School|Institution|Education)\b/g,(m,a,b)=>a+' '+b.toLowerCase());
+  s=s.replace(/\b(my|our|his|her|their|the) (Dad|Mum|Mom|Mother|Father|Brother|Sister|Son|Daughter|Wife|Husband|Parents?|Uncle|Aunt|Teacher|Tutor)\b/g,(m,a,b)=>a+' '+b.toLowerCase());
+  s=s.replace(/(?<=[a-z] )(Surviving|Institution|Class|Son|Daughter|Dad|Mum|Pupil|Tutor)\b/g,m=>m.toLowerCase());
+  s=s.replace(/\bthe father\s*\(\s*God\s*\)/gi,'the Father (God)').replace(/(\w)\(/g,'$1 (');
+  s=s.replace(/,\s+(She|He|They|We|It)\b(?= [a-z])/g,'. $1').replace(/\bbest behaved\b/gi,'best-behaved').replace(/\bHis son(?=,? Jesus)/g,'His Son').replace(/(\d+:\d+) (He|It|For|I|God)\b/g,'$1: $2');
+  s=s.replace(/([!?])”\./g,'$1”').replace(/([!?]) +(?=[”"]?$)/gm,'$1');
+  s=s.replace(/\b(us|them|me|time|it|home) (but|and) (my|he|she|I|we|they) /g,(m,a,b,c)=>b==='but'?a+', but '+c+' ':m);
+  /* verbs that must end in -s after he, she, my mum ... */
+  s=s.replace(new RegExp('\\b((?:my|our|his|her|their|the) (?:'+BP_KIN+')|he|she)(\\s+(?:(?:hardly|always|normally|often|usually|never|also|rarely|sometimes)\\s+)?)('+BP_VERBS+')\\b','gi'),(m,a,b,v)=>a+b+BP_S[v.toLowerCase()]);
+  s=s.replace(/[^.!?\n]+[.!?]?/g,sen=>{
+    let x=sen;
+    if(/\b(he|she|(?:my|our|his|her|their|the) \w+)\b[^.]*?\b(tells|takes|loves|likes|makes|gives|finds|shows|plays|works|brings|teaches|helps|cooks|prays|reads|writes|sings|enjoys|cares|does|has|goes|comes|says|buys)\b/i.test(x))
+      x=x.replace(/\band (take|tell|give|show|bring|buy|make|teach|cook|pray|find)(?=\s+(?:us|them|me|him|her|you|it|the|a|an|my|our|their|his|care|time)\b)/gi,(m,v)=>'and '+BP_S[v.toLowerCase()]);
+    if(/\b(took|went|visited|donated|motivated|gave|brought|did|made|came)\b/i.test(x)&&!/\bwill\b/i.test(x))
+      x=x.replace(/\band (pray|visit|share|play|help|talk|cook|clean|sing|laugh)\b/gi,(m,v)=>'and '+(/e$/i.test(v)?v+'d':v+'ed'));
+    return x;
+  });
+  /* join a stray lowercase fragment that follows a full stop ("Ogun State. for secondary school") */
+  s=s.replace(/([a-z])\. (for|where|which) /g,'$1 $2 ');
+  /* repeated words and repeated sentences */
+  s=s.replace(/\b(\w+)(\s+\1\b)+/gi,(m,w)=>/^(had|that|very|so)$/i.test(w)?m:w);
+  s=s.split('\n').map(par=>{
+    const parts=par.match(/[^.!?]+(?:[.!?]+[”"]?|$)(?:\s+|$)/g)||[par],seen=new Set(),out=[];let buf='';
+    parts.forEach(sen=>{
+      buf+=sen;
+      if(BP_ABBR.test(sen.trim())&&sen!==parts[parts.length-1])return;
+      const key=buf.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+      if(key&&!seen.has(key)){seen.add(key);out.push(buf);}
+      buf='';
+    });
+    if(buf)out.push(buf);
+    let r=out.join('').trim();
+    /* capital letter at the start of each sentence (not after Mr., Ltd. and similar) */
+    r=r.replace(/(^|[.!?][”"]?\s+)([a-z])/g,(m,pre,ch,off)=>{
+      const before=r.slice(0,off+pre.length).trim();
+      if(off>0&&BP_ABBR.test(before))return m;
+      return pre+ch.toUpperCase();
+    });
+    if(r&&!/[.!?”"]$/.test(r))r+='.';
+    return r;
+  }).join('\n');
+  return s;
+}
+function composeBio(S,p,kind){
+  const A=p.bq||{},P=S.people,F=S.families,auto=kind==='auto',dead=isDead(p),fem=p.gender==='F';
+  const sub=auto?'I':(fem?'she':'he'),Sub=auto?'I':(fem?'She':'He'),obj=auto?'me':(fem?'her':'him'),pos=auto?'my':(fem?'her':'his'),Pos=auto?'My':(fem?'Her':'His');
+  const T=(pa,p1,p3)=>dead?pa:(auto?p1:p3),be=T('was','am','is'),nm=callName(p);
+  const v=x=>String(x==null?'':x).replace(/\s+/g,' ').trim();
+  const vi=x=>v(x).replace(/[\s.,;:!]+$/,'');
+  const cap=t=>t?t.charAt(0).toUpperCase()+t.slice(1):'';
+  const lst=a=>a.length<2?(a[0]||''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+  const tags=k=>Array.isArray(A[k])?A[k].map(v).filter(Boolean):[];
+  const art=w=>{w=v(w);return /^(uni|use|usu|eu|one|ubiq)/i.test(w)?'a':(/^(hour|honest|honou?r|heir)/i.test(w)||/^[aeiou]/i.test(w)?'an':'a');};
+  const nw=n=>['no','one','two','three','four','five','six','seven','eight','nine','ten'][n]||String(n);
+  const ordw=n=>['','first','second','third','fourth','fifth','sixth','seventh','eighth','ninth','tenth'][n]||(n+(['th','st','nd','rd'][(n%100>=11&&n%100<=13)?0:(n%10<4?n%10:0)]));
+  const colon=(lead,txt)=>{txt=v(txt);return txt?lead+': '+txt.replace(/\.+$/,'')+(/[!?]\s*$/.test(txt)?'':'.'):'';};
+  const sentence=t=>{t=v(t);return t?(cap(t)+(/[.!?\u201d"]$/.test(t)?'':'.')):'';};
+  const paras=[],add=a=>{a=a.filter(Boolean);if(a.length)paras.push(a.join(' '));};
+  const bd=parse(p.dob),dd=parse(p.dod);
+  /* 1. who and where from */
+  {
+    const call=p.call&&p.call!==first(p.name)?p.call:'',when=bd?' on '+fmt(p.dob):'',where=v(A.born_at)?(/\b(hospital|clinic|maternity|medical cent|health cent)/i.test(v(A.born_at))?' at ':' in ')+vi(A.born_at):'';
+    let s1;
+    if(auto){s1='My name is '+p.name+(call?', but I am popularly called '+call:'')+'.'+(when||where?' I was born'+when+where+'.':'');}
+    else{s1=p.name+(call?', popularly called '+call+',':'')+(when||where?' was born'+when+where+'.':' '+be+' a member of this family.');}
+    const roots=vi(A.roots||p.hometown);
+    add([s1,roots?Pos+' family roots '+T('were','are','are')+' in '+roots+'.':'',colon('About '+pos+' birth and early home',A.born_about)]);
+  }
+  /* 2. family background */
+  {
+    const pf=p.parentFamily&&F[p.parentFamily],fa=pf&&P[pf.husband],mo=pf&&P[pf.wife],n=+A.fam_n||0,pi=+A.fam_pos||0,val=tags('values');
+    let pos2='';
+    if(n===1)pos2=Sub+' was the only child of the family.';
+    else if(n>1&&pi>0&&pi<=n)pos2=Sub+' was the '+ordw(pi)+' of '+nw(n)+' children.';
+    else if(n>1)pos2=Sub+' grew up with '+nw(n-1)+(n-1===1?' brother or sister.':' brothers and sisters.');
+    const merged=!!(fa&&mo&&n>1&&pi>0&&pi<=n);
+    add([merged?Sub+' was the '+ordw(pi)+' of '+nw(n)+' children born to '+fa.name+' and '+mo.name+'.':(fa&&mo?Sub+' was the '+(fem?'daughter':'son')+' of '+fa.name+' and '+mo.name+'.':''),merged?'':pos2,colon('About '+pos+' parents',A.parents_about),val.length?'At home, '+sub+' was taught the values of '+lst(val)+'.':'']);
+  }
+  /* 3. childhood */
+  {
+    const gu=v(A.grew_up),ch=tags('childhood');
+    add([gu?(/^(i|we|he|she|they|my|our)\s/i.test(gu)?sentence(gu):Sub+' grew up in '+vi(gu)+'.'):'',ch.length?Pos+' childhood years '+T('were','were','were')+' '+lst(ch)+'.':'',colon('One childhood memory that stays with '+obj,A.child_mem)]);
+  }
+  /* 4. school */
+  {
+    const pr=vi(A.primary),se=vi(A.secondary),hi=vi(A.higher),ql=v(A.quals||p.qual),e=[];
+    if(pr&&se)e.push(Sub+' began '+pos+' education at '+pr+' and went on to '+se+' for secondary school.');
+    else if(pr)e.push(Sub+' began '+pos+' education at '+pr+'.');
+    else if(se)e.push(Sub+' attended '+se+' for secondary school.');
+    if(hi)e.push(((pr||se)?'Later, '+sub:Sub)+' went on to study at '+hi+'.');
+    if(ql){const m=BQ_QUALS.find(x=>x[0].toLowerCase()===ql.toLowerCase());e.push(m?Sub+' '+T('earned','earned','earned')+' '+m[1]+'.':Pos+' highest qualification '+T('was','is','is')+' '+ql+'.');}
+    e.push(colon('A school memory worth keeping',A.edu_mem));
+    add(e);
+  }
+  /* 5. work */
+  {
+    const st=v(A.status),occ=vi(A.work_now||p.occupation),wp=vi(A.work_place),e=[];
+    if(st==='Retired')e.push(dead?Sub+' retired from work'+(occ?' after a career as '+art(occ)+' '+occ:'')+'.':Sub+' '+be+' now retired'+(occ?' after a career as '+art(occ)+' '+occ:'')+(wp?' at '+wp:'')+'.');
+    else if(st==='Studying')e.push(Sub+' '+be+' a dedicated student'+(wp?' at '+wp:'')+'.');
+    else if(st==='Homemaker')e.push(Sub+' '+be+' a dedicated homemaker.');
+    else if(st==='Self-employed or business owner')e.push(Sub+' '+T('ran','run','runs')+' '+(wp||'a business')+(occ?' as '+art(occ)+' '+occ:'')+'.');
+    else if(occ)e.push(Sub+' '+T('worked','work','works')+' as '+art(occ)+' '+occ+(wp?' at '+wp:'')+'.');
+    e.push(colon('Earlier in '+pos+' working life',(occ||wp)?String(A.work_hist||'').replace(/^i previously /i,'I ').replace(/(?:[,;.]\s*|\s+)(?:and\s+)?(?:(?:furthermore|also|now)[,\s]+)*(?:i\s+)?(?:am\s+)?(?:presently|currently)\s+(?:working|work)\b[\s\S]*$/i,''):A.work_hist),colon(Pos+' proudest moment at work',A.work_proud));
+    add(e);
+  }
+  /* 6. faith and character */
+  {
+    const rel=v(A.faith||p.religion),wpl=vi(A.worship),role=vi(A.faith_role),tr=tags('traits'),e=[];
+    if(rel)e.push(Sub+' '+T('followed','follow','follows')+' '+(BQ_FAITH[rel]||rel)+'.');
+    if(wpl)e.push(Sub+' '+T('worshipped','worship','worships')+' at '+wpl+(role?', where '+sub+' '+T('served','serve','serves')+' as '+art(role)+' '+role:'')+'.');
+    else if(role)e.push(Sub+' '+T('served','serve','serves')+' as '+art(role)+' '+role+' in '+pos+' faith community.');
+    if(tr.length)e.push(auto?'Those who know me describe me as '+lst(tr)+'.':(dead?'Those who knew '+nm+' described '+obj+' as '+lst(tr)+'.':'Those who know '+nm+' describe '+obj+' as '+lst(tr)+'.'));
+    e.push(colon(Sub+' '+be+' best known for',A.known_for));
+    add(e);
+  }
+  /* 7. marriage, children, grandchildren (taken from the tree) */
+  {
+    const fams=(p.families||[]).map(id=>F[id]).filter(Boolean),e=[];let kidsAll=[];
+    fams.forEach((f,i)=>{
+      const sp=P[f.husband===p.id?f.wife:f.husband];if(!sp)return;
+      const kids=sortKids(f.children||[]);kidsAll=kidsAll.concat(kids);
+      e.push((i?'Later, '+sub:Sub)+' married '+sp.name+(f.marriage?' on '+fmt(f.marriage):'')+'.');
+      if(i===0)e.push(colon(auto?'On how we met':'On how they met',A.meet));
+      if(kids.length)e.push((auto?'Together we ':'Together they ')+T('had','have','have')+' '+(kids.length===1?'one child':nw(kids.length)+' children')+': '+lst(kids.map(k=>callName(P[k])))+'.');
+    });
+    e.push(colon('On being a parent',v(A.parenting).replace(/^being (a |the )?(parent|mother|father|dad|mum)\b/i,'It')));
+    let gk=0;kidsAll.forEach(k=>{(P[k].families||[]).forEach(fid=>{const ff=F[fid];if(ff)gk+=(ff.children||[]).filter(c=>P[c]).length;});});
+    if(gk>0)e.push((auto?'Our':'The')+' family has grown to include '+(gk===1?'one grandchild':nw(gk)+' grandchildren')+'.');
+    add(e);
+  }
+  /* 8. interests and achievements */
+  {
+    const hb=tags('hobbies').concat(v(A.hobbies_other)?[v(A.hobbies_other)]:[]),e=[];
+    if(hb.length)e.push('In '+pos+' free time, '+sub+' '+T('enjoyed','enjoy','enjoys')+' '+lst(hb)+'.');
+    e.push(colon('Among '+pos+' achievements',A.achieve),colon(Pos+' service to the community',A.community));
+    add(e);
+  }
+  /* 9. closing words */
+  {
+    const food=v(A.food),say=v(A.saying),e=[];
+    if(food)e.push(Pos+' favourite food '+T('was','is','is')+' '+food+'.');
+    if(say)e.push('A saying '+sub+' '+T('lived','live','lives')+' by: \u201c'+say.replace(/^[\u201c"]|[\u201d"]$/g,'')+'\u201d.');
+    e.push(colon('Life '+T('taught','has taught','has taught')+' '+obj+' an important lesson',v(A.lesson).replace(/^life (has |had )?taught (me|us|him|her)( that)?\s*/i,'')));
+    e.push(colon(auto?'To my family and the generations to come, I '+T('left','leave','leave')+' this message':'To the family and the generations to come, '+nm+' '+T('left','leave','leaves')+' this message',A.message));
+    e.push(sentence(A.extra));
+    if(dead&&!auto)e.push(Sub+' passed away'+(dd?' on '+fmt(p.dod)+(bd&&dd?', aged '+yearsBetween(bd,dd):''):'')+'.');
+    add(e);
+  }
+  return polishBio(paras.join('\n\n'));
+}
+/*BIOC-END*/
+
+
+/* ===== biographies: answer questions, the app writes the story ===== */
+const bioKind=k=>k==='auto'?'Autobiography':'Biography';
+const hasBio=p=>!!(p&&(bqAnswered(p)||(p.bio&&String(p.bio).trim())));
+function bioText(p){if(!p)return '';if(p.bioHand&&String(p.bio||'').trim())return String(p.bio).trim();if(bqAnswered(p))return composeBio(S,p,p.bioKind==='auto'?'auto':'bio');return String(p.bio||'').trim();}
+function bioSnippet(text,t){
+  const low=text.toLowerCase();let i=-1;
+  t.forEach(w=>{const j=low.indexOf(w);if(j>=0&&(i<0||j<i))i=j;});
+  if(i<0)return '';
+  const a=Math.max(0,i-35),b=Math.min(text.length,i+75);
+  return (a>0?'\u2026':'')+text.slice(a,b).replace(/\s+/g,' ')+(b<text.length?'\u2026':'');
+}
+function bioResults(q,byName){
+  const t=String(q||'').toLowerCase().split(/\s+/).filter(Boolean),out=[];
+  Object.values(S.people).forEach(p=>{
+    const hay=((p.name||'')+' '+(p.call||'')).toLowerCase(),bio=(!byName&&hasBio(p))?bioText(p):'',bl=bio.toLowerCase();
+    const inName=!t.length||t.every(w=>hay.includes(w)),inBio=!byName&&!!t.length&&!!bio&&t.every(w=>bl.includes(w)||hay.includes(w));
+    if(inName||inBio)out.push({p:p,snip:(!inName&&inBio)?bioSnippet(bio,t):''});
+  });
+  return out.sort((a,b)=>(byName?0:(hasBio(b.p)-hasBio(a.p)))||a.p.name.localeCompare(b.p.name));
+}
+function bioList(q){
+  const box=$('#bsrch-res');if(!box)return;
+  box.innerHTML=bioResults(q,false).slice(0,80).map(x=>{const p=x.p;return '<button class="chip bio" data-bio="'+p.id+'">'+avatar(p,'sm')+'<span><b>'+esc(p.name)+'</b><small>'+(hasBio(p)?esc(bioKind(p.bioKind)):'Not Available')+'</small>'+(x.snip?'<small class="snip">'+esc(x.snip)+'</small>':'')+'</span></button>';}).join('')||'<p class="empty">No one matches that.</p>';
+}
+function bioPickList(q){
+  const box=$('#besrch-res');if(!box)return;
+  box.innerHTML=bioResults(q,true).slice(0,80).map(x=>{const p=x.p;return '<button class="chip bio" data-bioe="'+p.id+'">'+avatar(p,'sm')+'<span><b>'+esc(p.name)+'</b><small>'+(hasBio(p)?'Written \u00b7 '+esc(bioKind(p.bioKind)):'Not written yet')+'</small></span></button>';}).join('')||'<p class="empty">No one matches that.</p>';
+}
+function showBios(){
+  if(!showDetails()){toast('Enter the details password first.',3000);return;}
+  VIEW=null;
+  const all=Object.values(S.people),n=all.filter(hasBio).length;
+  setModal(modalHead('Family biographies')+'<div class="sb"><input id="bsrch" type="search" placeholder="Search a name or a word in a biography" autocomplete="off" aria-label="Search biographies"><p class="empty">'+n+' of '+all.length+' people have a biography. The others show Not Available.</p><div id="bsrch-res" class="chips"></div></div>');
+  bioList('');
+}
+function showBioPick(){
+  if(!EDIT)return;
+  VIEW=null;BW=null;
+  setModal(modalHead('Write a biography')+'<div class="sb"><p class="empty">Choose the person. You only answer questions. The app writes the story for you.</p><input id="besrch" type="search" placeholder="Type a name" autocomplete="off" aria-label="Type a name"><div id="besrch-res" class="chips"></div></div>');
+  bioPickList('');
+}
+function showBioRead(id){
+  if(!showDetails()){toast('Enter the details password first.',3000);return;}
+  const p=S.people[id];if(!p)return;VIEW=null;BW=null;
+  const has=hasBio(p),composed=bqAnswered(p)&&!(p.bioHand&&String(p.bio||'').trim());
+  setModal(modalHead('Biography')+'<div class="sb"><div class="bhd">'+avatar(p,'lg')+'<div><h3>'+esc(p.name)+'</h3><p>'+(has?esc(bioKind(p.bioKind))+(p.bioBy?' \u00b7 answers by '+esc(p.bioBy):''):'')+'</p></div></div>'+
+    (has?'<div class="bio-box"><div class="bio-text">'+esc(bioText(p))+'</div></div><p class="empty">'+(composed?'This story was written by the app from the answers given. To change it, change the answers.':'This story was typed in by hand.')+(p.bioAt?' Last updated '+esc(new Date(p.bioAt).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}))+'.':'')+'</p>':
+      '<div class="bio-box"><p class="bio-na">Not Available</p><p class="empty">No biography has been written for '+esc(callName(p))+' yet.</p></div>')+
+    '<div class="row-btns"><button class="btn" data-act="bios">All biographies</button><button class="btn" data-act="bio-p" data-id="'+id+'">Open profile</button>'+(EDIT?'<button class="btn gold" data-act="bio-edit-p" data-id="'+id+'">'+(bqAnswered(p)?'Change the answers':'Answer the questions')+'</button><button class="btn gold" data-act="bio-write" data-id="'+id+'">'+(has?'Write or edit it myself':'Write it myself')+'</button>'+(p.bioHand&&bqAnswered(p)?'<button class="btn" data-act="bio-use-answers" data-id="'+id+'">Use the story from the answers</button>':'')+(composed?'<button class="btn" data-act="bio-switch" data-id="'+id+'">Tell it as '+(p.bioKind==='auto'?'a biography':'an autobiography')+'</button>':''):'')+'</div></div>');
+}
+/* the questions */
+const BQ_STEPS=[
+ {t:'About this story',intro:'Answer the questions you can. You do not write the story: the app writes it from your answers. Skip anything you do not know. Names, dates, spouse, children and grandchildren are taken from the tree for you.',q:[
+   {id:'kind',k:'sel',l:'What kind of story is this?',o:[['bio','Biography (told about the person)'],['auto','Autobiography (told by the person)']],nb:1},
+   {id:'by',k:'text',l:'Answers given by (optional)',h:'Fill this in if someone else is answering for the person'}]},
+ {t:'Beginnings',q:[
+   {id:'born_at',k:'text',l:'Place of birth',h:'Town or city, and state. Example: Ibadan, Oyo State'},
+   {id:'roots',k:'text',l:'Home town (where the family comes from)'},
+   {id:'born_about',k:'area',l:'Anything special about the birth or the early home?',h:'Optional'},
+   {id:'grew_up',k:'text',l:'Where did the childhood years pass?'},
+   {id:'childhood',k:'tags',l:'How would you describe the childhood years?',o:BQ_CHILD},
+   {id:'child_mem',k:'area',l:'A favourite childhood memory'}]},
+ {t:'Family background',q:[
+   {id:'fam_n',k:'num',l:'How many children were in the family, counting this person?'},
+   {id:'fam_pos',k:'num',l:'What was this person\u2019s place by age? (1 means the first born)'},
+   {id:'parents_about',k:'area',l:'What were the parents like, or known for?'},
+   {id:'values',k:'tags',l:'Which values were taught at home?',o:BQ_VALUES}]},
+ {t:'School',q:[
+   {id:'primary',k:'text',l:'Primary school'},
+   {id:'secondary',k:'text',l:'Secondary school'},
+   {id:'higher',k:'text',l:'University, polytechnic or college',h:'Include the course if you know it'},
+   {id:'quals',k:'sel',l:'Highest qualification',o:BQ_QUALS.map(x=>[x[0],x[0]])},
+   {id:'edu_mem',k:'area',l:'A favourite subject, teacher or school memory'}]},
+ {t:'Work',q:[
+   {id:'status',k:'sel',l:'What is the person doing now?',o:BQ_STATUS.map(x=>[x,x])},
+   {id:'work_now',k:'text',l:'Occupation or profession',h:'Example: Teacher, Trader, Engineer'},
+   {id:'work_place',k:'text',l:'Where does or did the person work?',h:'Or the name of the business'},
+   {id:'work_hist',k:'area',l:'Earlier jobs or businesses'},
+   {id:'work_proud',k:'area',l:'Proudest moment at work'}]},
+ {t:'Faith and character',q:[
+   {id:'faith',k:'sel',l:'Faith',o:[['Christianity','Christianity'],['Islam','Islam'],['Traditional religion','Traditional religion']]},
+   {id:'worship',k:'text',l:'Church, mosque or place of worship'},
+   {id:'faith_role',k:'text',l:'Any role there?',h:'Example: choir member, usher, deacon'},
+   {id:'traits',k:'tags',l:'Which words describe the person?',o:BQ_TRAITS},
+   {id:'known_for',k:'text',l:'What is the person best known for?',h:'A short phrase, for example: kindness and hard work'}]},
+ {t:'Marriage and children',note:'The spouse, wedding date, children and grandchildren come from the tree. You can add more here.',q:[
+   {id:'meet',k:'area',l:'How did the couple meet, or what was the wedding like?'},
+   {id:'parenting',k:'area',l:'What is special about being a parent or grandparent?'}]},
+ {t:'Life and interests',q:[
+   {id:'hobbies',k:'tags',l:'Hobbies and interests',o:BQ_HOBBIES},
+   {id:'hobbies_other',k:'text',l:'Any other hobby?'},
+   {id:'achieve',k:'area',l:'Awards and achievements'},
+   {id:'community',k:'area',l:'Service to the community'}]},
+ {t:'Memories and message',q:[
+   {id:'food',k:'text',l:'Favourite food'},
+   {id:'saying',k:'text',l:'A favourite saying or scripture'},
+   {id:'lesson',k:'area',l:'The biggest lesson life has taught'},
+   {id:'message',k:'area',l:'A message to the family and the generations to come'},
+   {id:'extra',k:'area',l:'Anything else to add?'}]}
+];
+let BW=null;
+function bqPrefill(p){
+  const a={};
+  if(p.hometown)a.roots=p.hometown;if(p.occupation)a.work_now=p.occupation;if(p.religion)a.faith=p.religion;if(p.qual)a.quals=p.qual;
+  return a;
+}
+function bqField(q,d,p){
+  const v=d.a[q.id],cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
+  if(q.k==='tags')return '<fieldset class="tgf"><legend>'+esc(q.l)+'</legend>'+q.o.map(x=>'<label class="tg"><input type="checkbox" data-q="'+q.id+'" value="'+esc(x)+'"'+((Array.isArray(v)&&v.indexOf(x)>=0)?' checked':'')+'><span>'+esc(cap(x))+'</span></label>').join('')+'</fieldset>';
+  let inner;
+  const cur=q.id==='kind'?d.kind:(q.id==='by'?d.by:v);
+  if(q.k==='text')inner='<input data-q="'+q.id+'" autocomplete="off" value="'+esc(cur||'')+'">';
+  else if(q.k==='area')inner='<textarea data-q="'+q.id+'" rows="3" maxlength="2000">'+esc(cur||'')+'</textarea>';
+  else if(q.k==='num')inner='<select data-q="'+q.id+'"><option value="">Not sure</option>'+Array.from({length:15},(_,i)=>'<option value="'+(i+1)+'"'+(String(cur)===String(i+1)?' selected':'')+'>'+(i+1)+'</option>').join('')+'</select>';
+  else{
+    let o=q.o.slice();if(cur&&!o.some(x=>x[0]===cur))o.push([cur,cur]);
+    inner='<select data-q="'+q.id+'">'+(q.nb?'':'<option value="">Choose</option>')+o.map(x=>'<option value="'+esc(x[0])+'"'+(cur===x[0]?' selected':'')+'>'+esc(x[1])+'</option>').join('')+'</select>';
+  }
+  return '<label>'+esc(q.l)+inner+(q.h?'<small>'+esc(q.h)+'</small>':'')+'</label>';
+}
+function bqCollect(step){
+  BQ_STEPS[step].q.forEach(q=>{
+    let val;
+    if(q.k==='tags')val=Array.from(document.querySelectorAll('#modal input[data-q="'+q.id+'"]:checked')).map(x=>x.value);
+    else{const el=document.querySelector('#modal [data-q="'+q.id+'"]');val=el?String(el.value).trim():'';}
+    if(q.id==='kind')BW.d.kind=val==='auto'?'auto':'bio';
+    else if(q.id==='by')BW.d.by=val;
+    else BW.d.a[q.id]=val;
+  });
+}
+function bqCommit(){
+  const p=S.people[BW.id];if(!p)return;
+  const a={};Object.keys(BW.d.a).forEach(k=>{const x=BW.d.a[k];if(Array.isArray(x)?x.length:String(x).trim())a[k]=x;});
+  p.bq=a;p.bioKind=BW.d.kind==='auto'?'auto':'bio';p.bioBy=String(BW.d.by||'').trim();p.bioAt=Object.keys(a).length?Date.now():0;save();
+}
+
+function showBioWrite(id){
+  const p=S.people[id];if(!p||!EDIT)return;VIEW=null;
+  const start=(p.bioHand&&p.bio)?String(p.bio):bioText(p);
+  setModal(modalHead('Write the story of '+esc(callName(p)))+'<div class="sb"><p class="empty">Write or paste the story here in your own words. Leave a blank line between paragraphs. "Tidy" corrects spelling, capital letters and common grammar slips, and removes repeated words and sentences. You can look at the result and undo it before saving.</p><label>Story<textarea id="bw-text" rows="16" maxlength="20000" style="min-height:46vh">'+esc(start)+'</textarea></label><div class="row-btns"><button class="btn gold" id="bw-tidy">Tidy spelling and grammar</button><button class="btn" id="bw-undo" hidden>Undo tidy</button></div><div class="err" id="bw-msg"></div></div><div class="sf"><button class="btn" id="bw-cancel">Cancel</button><button class="btn primary" id="bw-save">Save</button></div>');
+  let before=null;const ta=$('#bw-text');
+  $('#bw-tidy').onclick=()=>{before=ta.value;const out=polishBio(before);ta.value=out;$('#bw-undo').hidden=out===before;$('#bw-msg').textContent=out===before?'Nothing needed changing.':'Tidied. Read it through, then tap Save. Tap Undo tidy to go back.';};
+  $('#bw-undo').onclick=()=>{if(before!==null){ta.value=before;before=null;$('#bw-undo').hidden=true;$('#bw-msg').textContent='';}};
+  $('#bw-cancel').onclick=()=>showBioRead(id);
+  $('#bw-save').onclick=()=>{
+    const v=ta.value.trim();
+    if(!v){p.bio='';p.bioHand=false;}else{p.bio=v;p.bioHand=true;p.bioAt=Date.now();}
+    save();toast('Saved.',2500);showBioRead(id);
+  };
+}
+function showBioForm(id,step){
+  const p=S.people[id];if(!p||!EDIT)return;VIEW=null;
+  if(!BW||BW.id!==id)BW={id:id,d:{kind:p.bioKind==='auto'?'auto':'bio',by:p.bioBy||'',a:Object.assign(p.bq?{}:bqPrefill(p),p.bq||{})}};
+  const n=BQ_STEPS.length;step=Math.max(0,Math.min(n-1,step==null?(bqAnswered(p)?1:0):step));
+  const st=BQ_STEPS[step];
+  setModal(modalHead('Questions about '+esc(callName(p)))+'<div class="sb"><p class="empty">Step '+(step+1)+' of '+n+' \u00b7 <b>'+esc(st.t)+'</b></p><div class="bar"><i style="width:'+Math.round((step+1)/n*100)+'%"></i></div>'+(st.intro?'<p>'+esc(st.intro)+'</p>':'')+(st.note?'<p class="empty">'+esc(st.note)+'</p>':'')+st.q.map(q=>bqField(q,BW.d,p)).join('')+'</div><div class="sf"><button class="btn" id="bw-back"'+(step?'':' disabled')+'>Back</button><button class="btn" id="bw-close">Save and close</button><button class="btn primary" id="bw-next">'+(step===n-1?'Finish':'Next')+'</button></div>');
+  const go=(to)=>{bqCollect(step);bqCommit();if(to==='read'){BW=null;toast('Saved. The story is written from your answers.',3500);showBioRead(id);}else showBioForm(id,to);};
+  $('#bw-back').onclick=()=>go(step-1);
+  $('#bw-close').onclick=()=>go('read');
+  $('#bw-next').onclick=()=>go(step===n-1?'read':step+1);
+  const sb=document.querySelector('#modal .sb');if(sb)sb.scrollTop=0;
+}
+
+/* ---------- editing lock (password) ---------- */
+const sha256=(function(){
+  const rr=(v,a)=>(v>>>a)|(v<<(32-a));
+  const K=[],H0=[];let pc=0;const comp={};
+  for(let c=2;pc<64;c++){if(!comp[c]){for(let i=0;i<313;i+=c)comp[i]=c;
+    if(pc<8)H0[pc]=(Math.pow(c,.5)*4294967296)|0;
+    K[pc++]=(Math.pow(c,1/3)*4294967296)|0;}}
+  return function(ascii){
+    const maxWord=4294967296;let result='';const words=[];const bits=ascii.length*8;
+    let hash=H0.slice(0,8);
+    ascii+='\x80';while(ascii.length%64-56)ascii+='\x00';
+    for(let i=0;i<ascii.length;i++){words[i>>2]|=ascii.charCodeAt(i)<<((3-i)%4)*8;}
+    words[words.length]=((bits/maxWord)|0);words[words.length]=bits;
+    for(let j=0;j<words.length;){
+      const w=words.slice(j,j+=16);const old=hash;hash=hash.slice(0,8);
+      for(let i=0;i<64;i++){
+        const w15=w[i-15],w2=w[i-2],a=hash[0],e=hash[4];
+        const t1=hash[7]+(rr(e,6)^rr(e,11)^rr(e,25))+((e&hash[5])^((~e)&hash[6]))+K[i]+(w[i]=(i<16)?w[i]:(w[i-16]+(rr(w15,7)^rr(w15,18)^(w15>>>3))+w[i-7]+(rr(w2,17)^rr(w2,19)^(w2>>>10)))|0);
+        const t2=(rr(a,2)^rr(a,13)^rr(a,22))+((a&hash[1])^(a&hash[2])^(hash[1]&hash[2]));
+        hash=[(t1+t2)|0].concat(hash);hash[4]=(hash[4]+t1)|0;
+      }
+      for(let i=0;i<8;i++)hash[i]=(hash[i]+old[i])|0;
+    }
+    for(let i=0;i<8;i++)for(let j=3;j+1;j--){const b=(hash[i]>>(j*8))&255;result+=((b<16)?0:'')+b.toString(16);}
+    return result;
+  };
+})();
+const pwHash=(salt,pw)=>{let h=sha256(unescape(encodeURIComponent(salt+':'+pw)));for(let i=0;i<1000;i++)h=sha256(h+salt);return h;};
+const hasPw=()=>!!(S&&((S.pw&&S.pw.h)||S.enc));
+const checkPw=p=>!!(S&&S.pw&&S.pw.h)&&pwHash(S.pw.s,p)===S.pw.h;
+function setPw(p){if(S.enc)return;const s=uid()+uid();S.pw={s:s,h:pwHash(s,p)};save();}
+/* separate password for seeing details (age, dates, address, photos...) */
+let VIEWD=false;
+/*CRYPTO-START*/
+/* ===== encryption: PBKDF2-SHA256 + AES-256-CTR + HMAC-SHA256 (own code, works with or without WebCrypto) ===== */
+const SK=new Int32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+const shaInit=()=>new Int32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);
+function loadBlock(W,m,o){for(let i=0;i<16;i++)W[i]=(m[o+4*i]<<24)|(m[o+4*i+1]<<16)|(m[o+4*i+2]<<8)|m[o+4*i+3];}
+function shaC(H,W){
+  for(let i=16;i<64;i++){const x=W[i-15],y=W[i-2];W[i]=((((y>>>17)|(y<<15))^((y>>>19)|(y<<13))^(y>>>10))+W[i-7]+(((x>>>7)|(x<<25))^((x>>>18)|(x<<14))^(x>>>3))+W[i-16])|0;}
+  let a=H[0],b=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
+  for(let i=0;i<64;i++){
+    const t1=(h+(((e>>>6)|(e<<26))^((e>>>11)|(e<<21))^((e>>>25)|(e<<7)))+((e&f)^(~e&g))+SK[i]+W[i])|0;
+    const t2=((((a>>>2)|(a<<30))^((a>>>13)|(a<<19))^((a>>>22)|(a<<10)))+((a&b)^(a&c)^(b&c)))|0;
+    h=g;g=f;f=e;e=(d+t1)|0;d=c;c=b;b=a;a=(t1+t2)|0;
+  }
+  H[0]=(H[0]+a)|0;H[1]=(H[1]+b)|0;H[2]=(H[2]+c)|0;H[3]=(H[3]+d)|0;H[4]=(H[4]+e)|0;H[5]=(H[5]+f)|0;H[6]=(H[6]+g)|0;H[7]=(H[7]+h)|0;
+}
+function shaFrom(state,data,prefix){
+  const H=Int32Array.from(state),n=data.length,pad=new Uint8Array(Math.ceil((n+9)/64)*64);
+  pad.set(data);pad[n]=0x80;
+  const bits=(n+prefix)*8,dv=new DataView(pad.buffer);
+  dv.setUint32(pad.length-8,Math.floor(bits/4294967296));dv.setUint32(pad.length-4,bits>>>0);
+  const W=new Int32Array(64);
+  for(let o=0;o<pad.length;o+=64){loadBlock(W,pad,o);shaC(H,W);}
+  return H;
+}
+function w2b(H){const o=new Uint8Array(32);for(let i=0;i<8;i++){o[4*i]=H[i]>>>24;o[4*i+1]=H[i]>>>16;o[4*i+2]=H[i]>>>8;o[4*i+3]=H[i];}return o;}
+const sha256b=d=>w2b(shaFrom(shaInit(),d,0));
+function hmacStates(key){
+  if(key.length>64)key=sha256b(key);
+  const ip=new Uint8Array(64).fill(0x36),op=new Uint8Array(64).fill(0x5c);
+  for(let i=0;i<key.length;i++){ip[i]^=key[i];op[i]^=key[i];}
+  const W=new Int32Array(64),Hi=shaInit(),Ho=shaInit();
+  loadBlock(W,ip,0);shaC(Hi,W);loadBlock(W,op,0);shaC(Ho,W);
+  return [Hi,Ho];
+}
+function hmacb(key,data){const s=hmacStates(key);return w2b(shaFrom(s[1],w2b(shaFrom(s[0],data,64)),64));}
+async function pbkdf2JS(pw,salt,iter,len){
+  const st=hmacStates(pw),Hi=st[0],Ho=st[1],W=new Int32Array(64),H=new Int32Array(8),U=new Int32Array(8),T=new Int32Array(8),out=new Uint8Array(len);
+  for(let blk=1,pos=0;pos<len;blk++){
+    const m=new Uint8Array(salt.length+4);m.set(salt);m[salt.length]=blk>>>24;m[salt.length+1]=blk>>>16;m[salt.length+2]=blk>>>8;m[salt.length+3]=blk;
+    const u1=shaFrom(Ho,w2b(shaFrom(Hi,m,64)),64);U.set(u1);T.set(u1);
+    for(let i=1;i<iter;i++){
+      H.set(Hi);for(let j=0;j<8;j++)W[j]=U[j];W[8]=-2147483648;for(let j=9;j<15;j++)W[j]=0;W[15]=768;shaC(H,W);
+      for(let j=0;j<8;j++)W[j]=H[j];W[8]=-2147483648;for(let j=9;j<15;j++)W[j]=0;W[15]=768;U.set(Ho);shaC(U,W);
+      for(let j=0;j<8;j++)T[j]^=U[j];
+      if((i&8191)===0)await new Promise(r=>setTimeout(r,0));
+    }
+    const tb=w2b(T);for(let j=0;j<32&&pos<len;j++)out[pos++]=tb[j];
+  }
+  return out;
+}
+async function pbkdf2(pw,salt,iter,len){
+  try{
+    if(typeof crypto!=='undefined'&&crypto.subtle){
+      const k=await crypto.subtle.importKey('raw',pw,'PBKDF2',false,['deriveBits']);
+      return new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:salt,iterations:iter},k,len*8));
+    }
+  }catch(e){}
+  return pbkdf2JS(pw,salt,iter,len);
+}
+let AES=null;
+function aesInit(){
+  if(AES)return;
+  const SB=new Uint8Array(256);let p=1,q=1;
+  do{p=(p^(p<<1)^((p&0x80)?0x11b:0))&255;q^=q<<1;q^=q<<2;q^=q<<4;q&=255;if(q&0x80)q^=0x09;
+     SB[p]=(q^(((q<<1)|(q>>7))&255)^(((q<<2)|(q>>6))&255)^(((q<<3)|(q>>5))&255)^(((q<<4)|(q>>4))&255))^0x63;}while(p!==1);
+  SB[0]=0x63;
+  const T0=new Int32Array(256),T1=new Int32Array(256),T2=new Int32Array(256),T3=new Int32Array(256);
+  for(let x=0;x<256;x++){const s=SB[x],s2=((s<<1)^((s&0x80)?0x1b:0))&255,s3=s2^s,v=(s2<<24)|(s<<16)|(s<<8)|s3;
+    T0[x]=v;T1[x]=(v>>>8)|(v<<24);T2[x]=(v>>>16)|(v<<16);T3[x]=(v>>>24)|(v<<8);}
+  AES={SB:SB,T0:T0,T1:T1,T2:T2,T3:T3};
+}
+function aesKeyExp(key){
+  const SB=AES.SB,rk=new Int32Array(60),subW=t=>(SB[t>>>24]<<24)|(SB[(t>>>16)&255]<<16)|(SB[(t>>>8)&255]<<8)|SB[t&255];
+  for(let i=0;i<8;i++)rk[i]=(key[4*i]<<24)|(key[4*i+1]<<16)|(key[4*i+2]<<8)|key[4*i+3];
+  let rc=1;
+  for(let i=8;i<60;i++){let t=rk[i-1];if(i%8===0){t=subW((t<<8)|(t>>>24))^(rc<<24);rc=((rc<<1)^((rc&0x80)?0x1b:0))&255;}else if(i%8===4)t=subW(t);rk[i]=rk[i-8]^t;}
+  return rk;
+}
+function aesCtr(key,iv,data){
+  aesInit();
+  const SB=AES.SB,T0=AES.T0,T1=AES.T1,T2=AES.T2,T3=AES.T3,rk=aesKeyExp(key),out=new Uint8Array(data.length),KS=new Int32Array(4);
+  let c0=(iv[0]<<24)|(iv[1]<<16)|(iv[2]<<8)|iv[3],c1=(iv[4]<<24)|(iv[5]<<16)|(iv[6]<<8)|iv[7],c2=(iv[8]<<24)|(iv[9]<<16)|(iv[10]<<8)|iv[11],c3=(iv[12]<<24)|(iv[13]<<16)|(iv[14]<<8)|iv[15];
+  for(let p=0;p<data.length;p+=16){
+    let s0=c0^rk[0],s1=c1^rk[1],s2=c2^rk[2],s3=c3^rk[3],t0,t1,t2,t3;
+    for(let r=1;r<14;r++){
+      const k=4*r;
+      t0=T0[s0>>>24]^T1[(s1>>>16)&255]^T2[(s2>>>8)&255]^T3[s3&255]^rk[k];
+      t1=T0[s1>>>24]^T1[(s2>>>16)&255]^T2[(s3>>>8)&255]^T3[s0&255]^rk[k+1];
+      t2=T0[s2>>>24]^T1[(s3>>>16)&255]^T2[(s0>>>8)&255]^T3[s1&255]^rk[k+2];
+      t3=T0[s3>>>24]^T1[(s0>>>16)&255]^T2[(s1>>>8)&255]^T3[s2&255]^rk[k+3];
+      s0=t0;s1=t1;s2=t2;s3=t3;
+    }
+    KS[0]=((SB[s0>>>24]<<24)|(SB[(s1>>>16)&255]<<16)|(SB[(s2>>>8)&255]<<8)|SB[s3&255])^rk[56];
+    KS[1]=((SB[s1>>>24]<<24)|(SB[(s2>>>16)&255]<<16)|(SB[(s3>>>8)&255]<<8)|SB[s0&255])^rk[57];
+    KS[2]=((SB[s2>>>24]<<24)|(SB[(s3>>>16)&255]<<16)|(SB[(s0>>>8)&255]<<8)|SB[s1&255])^rk[58];
+    KS[3]=((SB[s3>>>24]<<24)|(SB[(s0>>>16)&255]<<16)|(SB[(s1>>>8)&255]<<8)|SB[s2&255])^rk[59];
+    const n=Math.min(16,data.length-p);
+    for(let i=0;i<n;i++)out[p+i]=data[p+i]^(KS[i>>2]>>>(24-8*(i&3)));
+    c3=(c3+1)|0;if(c3===0){c2=(c2+1)|0;if(c2===0){c1=(c1+1)|0;if(c1===0)c0=(c0+1)|0;}}
+  }
+  return out;
+}
+const rnd=n=>{const u=new Uint8Array(n);crypto.getRandomValues(u);return u;};
+const b64=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s);};
+const b64d=t=>{const s=atob(t),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u;};
+const utf8e=s=>new TextEncoder().encode(s),utf8d=u=>new TextDecoder().decode(u);
+const cat=(...a)=>{const o=new Uint8Array(a.reduce((n,x)=>n+x.length,0));let p=0;a.forEach(x=>{o.set(x,p);p+=x.length;});return o;};
+function seal(k,plain){const iv=rnd(16),ct=aesCtr(k.e,iv,plain);return cat(iv,ct,hmacb(k.m,cat(iv,ct)));}
+function unseal(k,d){
+  if(d.length<48)return null;
+  const body=d.subarray(0,d.length-32),mac=hmacb(k.m,body),got=d.subarray(d.length-32);
+  let bad=0;for(let i=0;i<32;i++)bad|=mac[i]^got[i];
+  return bad?null:aesCtr(k.e,d.subarray(0,16),d.subarray(16,d.length-32));
+}
+/*CRYPTO-END*/
+
+const ENC_IT=200000;
+let DKMEM=null,PRIV=false;
+const hasVpw=()=>!!(S&&S.enc);
+const dkBytes=()=>cat(DKMEM.e,DKMEM.m);
+const privOf=(r,kind)=>{const pk=kind==='p'?PUBP:PUBF,o={};Object.keys(r).forEach(k=>{if(!pk.includes(k)&&k!=='_t')o[k]=r[k];});return o;};
+async function deriveKeys(pw,salt,iter){const b=await pbkdf2(utf8e(pw),salt,iter,64);return {e:b.subarray(0,32),m:b.subarray(32)};}
+async function wrapFor(pw,dk){const salt=rnd(16),k=await deriveKeys(pw,salt,ENC_IT);return {s:b64(salt),w:b64(seal(k,dk))};}
+async function unwrap(which,pw){
+  const e=S&&S.enc;if(!e||!e[which])return null;
+  const k=await deriveKeys(pw,b64d(e[which].s),e.it||ENC_IT),dk=unseal(k,b64d(e[which].w));
+  return dk&&dk.length===64?{e:dk.slice(0,32),m:dk.slice(32)}:null;
+}
+function encryptBlob(){
+  const d={p:{},f:{}};
+  Object.keys(S.people).forEach(id=>{d.p[id]=privOf(S.people[id],'p');});
+  Object.keys(S.families).forEach(id=>{d.f[id]=privOf(S.families[id],'f');});
+  return b64(seal(DKMEM,utf8e(JSON.stringify(d))));
+}
+function loadPriv(){
+  if(PRIV||!S.enc)return true;
+  const dec=DKMEM&&unseal(DKMEM,b64d(S.enc.d));if(!dec)return false;
+  const d=JSON.parse(utf8d(dec));
+  Object.keys(d.p||{}).forEach(id=>{if(S.people[id])Object.assign(S.people[id],d.p[id]);});
+  Object.keys(d.f||{}).forEach(id=>{if(S.families[id])Object.assign(S.families[id],d.f[id]);});
+  PRIV=true;return true;
+}
+function stripPrivate(){
+  Object.values(S.people).forEach(p=>{Object.keys(p).forEach(k=>{if(!PUBP.includes(k))delete p[k];});const d=blank();Object.keys(d).forEach(k=>{if(!PUBP.includes(k))p[k]=d[k];});});
+  Object.values(S.families).forEach(f=>{Object.keys(f).forEach(k=>{if(!PUBF.includes(k))delete f[k];});f.marriage='';f.notes='';f.photos=[];});
+  PRIV=false;
+}
+function relock(){
+  if(!S.enc)return;
+  if(DKMEM&&PRIV)S.enc.d=encryptBlob();
+  stripPrivate();DKMEM=null;save();render();if(modalOpen&&VIEW)refresh();
+}
+const DATAV=3,APPV=9;
+/* Every backup and heirloom file records which data version made it. Older files are upgraded when opened;
+   anything this version does not know about is kept untouched so a newer app can still read it. */
+function migrateData(o){
+  const from=+o.dv||1;
+  if(!o.ui||typeof o.ui!=='object')o.ui={};
+  if(from<3){/* versions 1 and 2 had no extra upgrade steps: new settings fill in their defaults on first use */}
+  o.dv=DATAV;return o;
+}
+function toStore(){
+  const DV=Math.max(DATAV,+S.dv||0);
+  if(!S.enc)return Object.assign({},S,{dv:DV,app:APPV});
+  if(DKMEM&&PRIV)S.enc.d=encryptBlob();
+  const o=Object.assign({},S,{dv:DV,app:APPV});delete o.pw;delete o.vpw;
+  o.people={};Object.keys(S.people).forEach(id=>{const q={};PUBP.forEach(k=>{if(S.people[id][k]!==undefined)q[k]=S.people[id][k];});o.people[id]=q;});
+  o.families={};Object.keys(S.families).forEach(id=>{const q={};PUBF.forEach(k=>{if(S.families[id][k]!==undefined)q[k]=S.families[id][k];});o.families[id]=q;});
+  return o;
+}
+async function encSetup(editPw,viewPw){
+  const dk=rnd(64);DKMEM={e:dk.slice(0,32),m:dk.slice(32)};
+  const enc={v:1,it:ENC_IT};enc.kv=await wrapFor(viewPw,dk);enc.ke=await wrapFor(editPw,dk);
+  S.enc=enc;PRIV=true;S.enc.d=encryptBlob();delete S.pw;delete S.vpw;save();
+}
+
+function updateLock(){$('#lock').hidden=!EDIT;}
+function setEdit(v){EDIT=v;updateLock();if(S&&S.rootFamily)render();if(modalOpen&&VIEW)refresh();}
+function askPassword(msg,twice,verify,plain){
+  return new Promise(res=>{
+    dialog('<p>'+esc(msg)+'</p><label>'+(plain?'Recovery phrase':'Password')+'<input id="pw1" type="'+(plain?'text':'password')+'" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>'+(twice?'<label>Type it again<input id="pw2" type="password" autocomplete="off"></label>':'')+'<div class="err" id="pw-err"></div><div class="actions"><button class="btn" data-d="0">Cancel</button><button class="btn primary" data-d="1">OK</button></div>',v=>{
+      if(v!=='1'){res(null);return;}
+      const a=$('#pw1').value,err=$('#pw-err');
+      if(twice){
+        if(a.length<6){err.textContent='Use at least 6 characters.';return false;}
+        if(a!==$('#pw2').value){err.textContent='The two passwords do not match.';return false;}
+      }else{
+        err.textContent='Checking\u2026';
+        guardInit().then(()=>{
+          const wait=guardLeft();
+          if(wait>0){const e3=$('#pw-err');if(e3)e3.textContent='Too many wrong tries. Try again in '+fmtWait(wait)+'.';return;}
+          return (verify||verifyEditPw)(a).then(good=>{
+            if(good){guardOk();const dl=$('#dlg');dl.classList.remove('open');dl.innerHTML='';res(a);}
+            else{
+              const cloudFirst=(S&&S.cloud&&!hasPw()&&!verify&&navigator.onLine===false);
+              const w=cloudFirst?0:guardFail(),e2=$('#pw-err');
+              if(e2)e2.textContent=cloudFirst?'Connect to the internet to check the password the first time.':(w?'Too many wrong tries. Locked for '+fmtWait(w)+'.':'Wrong password. '+(5-GUARD.f)+(5-GUARD.f===1?' try':' tries')+' left.');
+              const i=$('#pw1');if(i){i.value='';i.focus();}
+            }
+          });
+        }).catch(()=>{const e4=$('#pw-err');if(e4)e4.textContent='Could not check that. Try again.';});
+        return false;
+      }
+      res(a);
+    });
+    setTimeout(()=>{const i=$('#pw1');if(i)i.focus();document.querySelectorAll('#dlg input').forEach(x=>x.addEventListener('keydown',e=>{if(e.key==='Enter'){const ok=$('#dlg [data-d="1"]');if(ok)ok.click();}}));},50);
+  });
+}
+async function requireEdit(){
+  if(EDIT)return true;
+  if(!hasPw()&&!S.cloud){
+    const p=await askPassword('Create a password for editing this family tree. Write it down and keep it safe. It cannot be recovered if forgotten.',true);
+    if(p===null)return false;
+    setPw(p);PWMEM=p;setEdit(true);toast('Password created. Editing is unlocked. Tap Lock when you finish.',5000);return true;
+  }
+  const p=await askPassword(hasPw()?'Enter the password to edit.':'Enter the editing password. You need to be online the first time on this phone.',false);
+  if(p===null)return false;
+  PWMEM=p;
+  if(S.cloud){
+    await syncNow();
+    if(!PWMEM||privGaps()>0){PWMEM='';TOKEN='';await tell('Connect to the internet once so the full family details can download, then try again.');return false;}
+    SY.acc=true;dbSet(KEY+':sync',SY).catch(()=>{});
+  }
+  setEdit(true);if(S.cloud)schedSync();
+  toast('Editing is unlocked. Tap Lock when you finish.',4000);return true;
+}
+/* single tap = view only, double tap = unlock editing */
+let tapKey='',tapTimer=null;
+function openView(id,fam){if(fam)showFamily(id);else showPerson(id);}
+function tapOpen(id,fam){
+  const key=(fam?'f:':'p:')+id;
+  if(tapTimer&&tapKey===key){clearTimeout(tapTimer);tapTimer=null;tapKey='';requireEdit().then(ok=>{if(ok)openView(id,fam);});return;}
+  clearTimeout(tapTimer);tapKey=key;
+  tapTimer=setTimeout(()=>{tapTimer=null;tapKey='';openView(id,fam);},280);
+}
+
+/* ---------- profile ---------- */
+const isRoot=p=>{const f=S.families[S.rootFamily];return !!f&&(f.husband===p.id||f.wife===p.id);};
+function row(l,v){return v?'<div><dt>'+l+'</dt><dd>'+esc(v)+'</dd></div>':'';}
+function pchip(p){return '<button class="chip" data-person="'+p.id+'">'+avatar(p,'sm')+'<span><b>'+esc(dname(p))+'</b><small>'+esc(showDetails()?(subline(p)||(isDead(p)?'Deceased':'')):'')+'</small></span></button>';}
+function showPerson(id){
+  const p=S.people[id];if(!p){closeModal();return;}
+  VIEW={t:'p',id};
+  let rel='';const pf=p.parentFamily&&S.families[p.parentFamily];
+  if(pf){rel=(p.gender==='M'?'Son':'Daughter')+' of '+S.people[pf.husband].name+' & '+S.people[pf.wife].name;}
+  else if(isRoot(p)){rel=p.gender==='M'?'Founding father':'Founding mother';}
+  else if(p.families.length){const f=S.families[p.families[0]];const o=S.people[f.husband===id?f.wife:f.husband];rel=(p.gender==='M'?'Husband':'Wife')+' of '+dname(o);}
+  const age=ageText(p);let ageRow='';
+  if(isDead(p)){ageRow=row('Died',p.dod?fmt(p.dod)+(age?' (aged '+age+')':''):'Deceased');}
+  else if(age){ageRow=row('Age',age);}
+  const facts=(()=>{const f=row('Born',fmt(p.dob))+ageRow+row('Maiden name',p.maiden)+row('Home town',p.hometown)+row('Religion',p.religion)+row('Address',p.address)+row('Occupation',p.occupation)+row('Qualification',p.qual)+row('Certificates',p.certs)+row('Phone',p.phone)+row('About',p.notes);return f?'<dl class="facts">'+f+'</dl>':'';})();
+  const spouses=p.families.map(fid=>{const f=S.families[fid];const o=S.people[f.husband===id?f.wife:f.husband];return '<button class="chip fam" data-family="'+fid+'">'+avatar(o,'sm')+'<span><b>'+esc(dname(o))+'</b><small>Open couple and children</small></span></button>';}).join('');
+  const kids=p.families.reduce((a,fid)=>a.concat(sortKids(S.families[fid].children)),[]).map(k=>pchip(S.people[k])).join('');
+  const parents=pf?'<button class="chip fam" data-family="'+pf.id+'"><span><b>'+esc(S.people[pf.husband].name+' & '+S.people[pf.wife].name)+'</b><small>Open parents</small></span></button>':'';
+  setModal('<div class="sh"><h2>Profile</h2><button class="x" data-close aria-label="Close">&#10005;</button></div><div class="sb">'+
+    '<div class="hd">'+avatar(p,'lg')+'<div><h3>'+esc(dname(p))+'</h3>'+(nameInfo(p).nee?'<span class="nee">Nee '+esc(nameInfo(p).nee)+'</span>':'')+'<p>'+esc(rel)+'</p></div></div>'+
+    (showDetails()?facts:'<p class="empty">'+(S.cloud?'Full details are for family members. Open Menu and tap Enter family code.':'Details are protected. Open Menu and tap Access details.')+'</p>')+
+    (showDetails()?'<div class="sec"><h4>Biography</h4>'+(hasBio(p)?'<button class="btn" data-act="bio-read" data-id="'+id+'">Read the '+(p.bioKind==='auto'?'autobiography':'biography')+'</button>':'<p class="empty">Not Available</p>')+(EDIT?'<button class="btn gold" data-act="bio-edit-p" data-id="'+id+'">'+(hasBio(p)?'Edit biography':'Write biography')+'</button>':'')+'</div>':'')+
+    (parents?'<div class="sec"><h4>Parents</h4><div class="chips">'+parents+'</div></div>':'')+
+    (spouses?'<div class="sec"><h4>'+(p.families.length>1?'Marriages':'Married to')+'</h4><div class="chips">'+spouses+'</div></div>':'')+
+    (kids?'<div class="sec"><h4>Children</h4><div class="chips">'+kids+'</div></div>':'')+
+    galleryHTML('p',id,p.photos)+(showDetails()?'<div class="row-btns"><button class="btn" data-act="print-p" data-id="'+id+'">Print or save as PDF</button><button class="btn" data-act="related-p" data-id="'+id+'">How are we related?</button></div>':'')+
+    (EDIT?'<div class="row-btns"><button class="btn primary" data-act="edit-p" data-id="'+id+'">Edit details</button><button class="btn gold" data-act="add-spouse" data-id="'+id+'">'+(p.families.length?'Add another '+(p.gender==='M'?'wife':'husband'):'Add '+(p.gender==='M'?'wife':'husband'))+'</button>'+(isRoot(p)?'':'<button class="btn danger" data-act="rm-p" data-id="'+id+'">Remove</button>')+'</div>':'')+'</div>');
+}
+function showFamily(fid){
+  const f=S.families[fid];if(!f){closeModal();return;}
+  VIEW={t:'f',id:fid};
+  const h=S.people[f.husband],w=S.people[f.wife];
+  let sub=f.marriage?'Married '+fmt(f.marriage):'';
+  const m=parse(f.marriage);
+  if(m&&!isDead(h)&&!isDead(w)){const y=yearsBetween(m,new Date());if(y>=0)sub+=' · '+y+(y===1?' year':' years')+' together';}
+  if(!showDetails())sub='';
+  const kids=sortKids(f.children).map(k=>pchip(S.people[k])).join('');
+  setModal('<div class="sh"><h2>Family</h2><button class="x" data-close aria-label="Close">&#10005;</button></div><div class="sb">'+
+    '<div class="hd"><div class="pair">'+avatar(h,'lg')+avatar(w,'lg')+'</div><div><h3>'+esc(callName(h)+' & '+callName(w))+'</h3><p>'+esc(sub||(showDetails()?'Marriage date not added':''))+'</p></div></div>'+
+    (f.notes&&showDetails()?'<dl class="facts">'+row('About',f.notes)+'</dl>':'')+
+    '<div class="sec"><h4>Parents</h4><div class="chips">'+pchip(h)+pchip(w)+'</div></div>'+
+    '<div class="sec"><h4>Children'+(f.children.length?' ('+f.children.length+')':'')+'</h4>'+(kids?'<div class="chips">'+kids+'</div>':'<p class="empty">No children added yet.</p>')+(EDIT?'<button class="btn gold" data-act="add-child" data-id="'+fid+'">Add a child</button>':'')+'</div>'+
+    galleryHTML('f',fid,f.photos)+
+    (EDIT?'<div class="row-btns"><button class="btn primary" data-act="edit-f" data-id="'+fid+'">Edit family details</button></div>':'')+'</div>');
+}
+
+/* ---------- forms ---------- */
+const SIL='<span class="sil"><svg viewBox="0 0 24 24" width="64" height="64" aria-hidden="true"><circle cx="12" cy="9" r="4.2" fill="#9aa2d6"/><path d="M3 24c0-5 4-8 9-8s9 3 9 8z" fill="#9aa2d6"/></svg></span>';
+function personForm(cfg){
+  VIEW=null;
+  const p=cfg.person||blank();let photo=p.photo||'';
+  const g=cfg.gender||p.gender||'M';const lockG=!!(cfg.gender||cfg.lockGender);
+  setModal('<div class="sh"><h2>'+esc(cfg.title)+'</h2><button class="x" data-close aria-label="Close">&#10005;</button></div><div class="sb">'+
+    '<label class="pick"><span id="pf-prev"></span><span class="pick-t">Tap to add a passport photo</span><input id="pf-file" class="ov" type="file" accept="image/*" aria-label="Choose photo"></label>'+
+    (cfg.askTitle?'<label>Family name (optional, shown at the top)<input id="pf-fam" autocomplete="off" placeholder="Type your family name" value="'+esc(S.title)+'"></label>':'')+
+    '<label>Full name<input id="pf-name" autocomplete="off" value="'+esc(p.name)+'"></label>'+
+    '<label>Common name (what people call this person)<input id="pf-call" autocomplete="off" placeholder="e.g. Toyin" value="'+esc(p.call)+'"></label>'+
+    ((cfg.wife||(g==='F'&&p.families.length))?'<label>Maiden name (name before marriage)<input id="pf-maiden" autocomplete="off" value="'+esc(p.maiden||cfg.maidenDefault||'')+'"></label>':'')+
+    '<label>Gender<select id="pf-g"'+(lockG?' disabled':'')+'><option value="M">Male</option><option value="F">Female</option></select></label>'+
+    '<label>Date of birth<input id="pf-dob" type="date" value="'+esc(p.dob)+'"></label>'+
+    '<label class="chk"><input id="pf-dead" type="checkbox"'+(isDead(p)?' checked':'')+'> Passed away</label>'+
+    '<label id="pf-dodw">Date of death<input id="pf-dod" type="date" value="'+esc(p.dod)+'"></label>'+
+    '<label>Home town<input id="pf-home" autocomplete="off" value="'+esc(p.hometown||cfg.homeDefault||'')+'">'+((cfg.homeDefault&&!p.hometown)?'<small id="pf-home-hint">Taken from the father. Type to change it.</small>':'')+'</label>'+
+    '<label>Religion<input id="pf-rel" list="dl-rel" autocomplete="off" placeholder="Choose or type" value="'+esc(p.religion)+'"></label>'+
+    '<datalist id="dl-rel"><option value="Christianity"><option value="Islam"><option value="Traditional religion"><option value="Other"></datalist>'+
+    '<label>Permanent address<textarea id="pf-addr" rows="2">'+esc(p.address)+'</textarea></label>'+
+    '<label>Highest qualification<input id="pf-qual" list="dl-qual" autocomplete="off" placeholder="Choose or type" value="'+esc(p.qual)+'"></label>'+
+    '<datalist id="dl-qual"><option value="First School Leaving Certificate"><option value="SSCE (WAEC / NECO)"><option value="OND"><option value="NCE"><option value="HND"><option value="Bachelor\u2019s degree"><option value="Postgraduate Diploma"><option value="Master\u2019s degree"><option value="PhD / Doctorate"><option value="Trade / Vocational certificate"></datalist>'+
+    '<label>Other certificates<textarea id="pf-certs" rows="3" placeholder="One per line, e.g. ICAN, CIPM, Driving licence">'+esc(p.certs)+'</textarea></label>'+
+    '<label>Occupation<input id="pf-occ" value="'+esc(p.occupation)+'"></label>'+
+    '<label>Phone<input id="pf-ph" type="tel" value="'+esc(p.phone)+'"></label>'+
+    '<label>Other information<textarea id="pf-notes" rows="3" placeholder="Church, achievements, memories...">'+esc(p.notes)+'</textarea></label>'+
+    '<div class="err" id="pf-err"></div></div>'+
+    '<div class="sf"><button class="btn" id="pf-cancel">Cancel</button><button class="btn primary" id="pf-save">Save</button></div>');
+  $('#pf-g').value=g;
+  const hh=$('#pf-home'),hint=$('#pf-home-hint');if(hint)hh.oninput=()=>{hint.hidden=hh.value.trim()!==cfg.homeDefault;};
+  const prev=()=>{$('#pf-prev').innerHTML=photo?'<span class="ph lg"><img src="'+esc(photo)+'" alt=""></span>':SIL;};prev();
+  const dodw=$('#pf-dodw'),dead=$('#pf-dead');const sync=()=>{dodw.hidden=!dead.checked;};sync();dead.onchange=sync;
+  $('#pf-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{photo=await readImage(f,420,.86,true,50);prev();}catch(x){$('#pf-err').textContent='That photo could not be read. Try another one.';}};
+  $('#pf-cancel').onclick=()=>{if(cfg.onCancel)cfg.onCancel();else closeModal();};
+  $('#pf-save').onclick=()=>{
+    const name=$('#pf-name').value.trim();
+    if(!name){$('#pf-name').classList.add('bad');$('#pf-name').focus();$('#pf-err').textContent='Enter a name to continue.';return;}
+    const b=parse($('#pf-dob').value),d=parse($('#pf-dod').value);
+    if(dead.checked&&b&&d&&d<b){$('#pf-err').textContent='The date of death is before the date of birth.';return;}
+    cfg.onSave({name:name,call:$('#pf-call').value.trim(),gender:$('#pf-g').value,dob:$('#pf-dob').value,dead:dead.checked,dod:dead.checked?$('#pf-dod').value:'',maiden:$('#pf-maiden')?$('#pf-maiden').value.trim():(p.maiden||''),hometown:$('#pf-home').value.trim(),religion:$('#pf-rel').value.trim(),qual:$('#pf-qual').value.trim(),certs:$('#pf-certs').value.trim(),address:$('#pf-addr').value.trim(),occupation:$('#pf-occ').value.trim(),phone:$('#pf-ph').value.trim(),notes:$('#pf-notes').value.trim(),photo:photo},{fam:$('#pf-fam')?$('#pf-fam').value.trim():''});
+  };
+}
+function familyForm(fid){
+  VIEW=null;const f=S.families[fid];
+  setModal('<div class="sh"><h2>Family details</h2><button class="x" data-close aria-label="Close">&#10005;</button></div><div class="sb"><label>Marriage date<input id="ff-m" type="date" value="'+esc(f.marriage)+'"></label><label>Other information<textarea id="ff-n" rows="4" placeholder="Where they married, family home, village...">'+esc(f.notes)+'</textarea></label></div><div class="sf"><button class="btn" id="ff-c">Cancel</button><button class="btn primary" id="ff-s">Save</button></div>');
+  $('#ff-c').onclick=()=>showFamily(fid);
+  $('#ff-s').onclick=()=>{f.marriage=$('#ff-m').value;f.notes=$('#ff-n').value.trim();save();showFamily(fid);};
+}
+
+/* ---------- actions ---------- */
+function startWizard(){
+  personForm({title:'Start with the father',gender:'M',askTitle:true,onSave:(fd,x)=>{
+    personForm({title:'Now the mother',gender:'F',wife:true,onSave:md=>{
+      const hid=uid(),wid=uid(),fid=uid();
+      S.people[hid]=Object.assign(blank(),fd,{id:hid});S.people[wid]=Object.assign(blank(),md,{id:wid});
+      S.families[fid]={id:fid,husband:hid,wife:wid,marriage:'',notes:'',photos:[],children:[]};
+      S.people[hid].families.push(fid);S.people[wid].families.push(fid);S.rootFamily=fid;
+      S.title=x.fam||'';
+      save();render();showFamily(fid);
+      setTimeout(()=>{if(!hasPw())requireEdit();},350);
+    }});
+  }});
+}
+const homeOf=fid=>{const f=S.families[fid],h=f&&S.people[f.husband];return (h&&h.hometown)||'';};
+function addChild(fid){
+  personForm({title:'Add a child',homeDefault:homeOf(fid),onSave:d=>{
+    const id=uid();S.people[id]=Object.assign(blank(),d,{id:id,parentFamily:fid});S.families[fid].children.push(id);
+    save();render();showFamily(fid);
+  },onCancel:()=>showFamily(fid)});
+}
+function addSpouse(pid){
+  const p=S.people[pid];const g=p.gender==='M'?'F':'M';
+  personForm({title:'Add '+callName(p)+'\u2019s '+(g==='F'?'wife':'husband'),gender:g,wife:g==='F',onSave:d=>{
+    const sid=uid(),fid=uid();S.people[sid]=Object.assign(blank(),d,{id:sid});
+    S.families[fid]={id:fid,husband:g==='F'?pid:sid,wife:g==='F'?sid:pid,marriage:'',notes:'',photos:[],children:[]};
+    p.families.push(fid);S.people[sid].families.push(fid);
+    if(p.gender==='F'&&p.parentFamily&&!p.maiden)p.maiden=surname(p.name);
+    save();render();showFamily(fid);
+  },onCancel:()=>showPerson(pid)});
+}
+function editPerson(id){
+  const p=S.people[id];
+  personForm({title:'Edit details',person:p,homeDefault:p.parentFamily?homeOf(p.parentFamily):'',lockGender:p.families.length>0,maidenDefault:nameInfo(p).nee,onSave:d=>{Object.assign(p,d);save();render();showPerson(id);},onCancel:()=>showPerson(id)});
+}
+async function removePerson(id){
+  const p=S.people[id];
+  if(p.families.some(fid=>S.families[fid].children.length)){await tell('Remove '+callName(p)+'\u2019s children first, then you can remove '+callName(p)+'.');return;}
+  if(!await askConfirm('Remove '+p.name+' from the tree? This cannot be undone.','Remove'))return;
+  p.families.slice().forEach(fid=>{
+    const f=S.families[fid];const oid=f.husband===id?f.wife:f.husband;delete S.families[fid];
+    const o=S.people[oid];if(o){o.families=o.families.filter(x=>x!==fid);if(!o.parentFamily&&!isRoot(o)&&!o.families.length)delete S.people[oid];}
+  });
+  if(p.parentFamily&&S.families[p.parentFamily]){const pf=S.families[p.parentFamily];pf.children=pf.children.filter(x=>x!==id);}
+  delete S.people[id];save();render();closeModal();
+}
+
+/* ---------- online sharing (Firebase Realtime Database over plain web requests) ---------- */
+const cloudConfigured=()=>!!(CLOUD.apiKey&&CLOUD.databaseURL);
+const cloudOn=()=>!!(cloudConfigured()&&S&&S.cloud);
+const editorEmail=()=>'editor-'+S.id+'@familytree.app';
+const famEmail=fk=>'fam-'+fk+'-'+S.id+'@familytree.app';
+const dbBase=()=>CLOUD.databaseURL.replace(/\/+$/,'')+'/trees/'+S.id;
+const setTok=j=>{TOKEN=j.idToken;TOKEN_EXP=Date.now()+Math.max(60,(+j.expiresIn||3600)-120)*1000;};
+const setFTok=j=>{FTOKEN=j.idToken;FTOKEN_EXP=Date.now()+Math.max(60,(+j.expiresIn||3600)-120)*1000;};
+/* what a stranger sees (names, photos, who belongs to whom) versus what only family can see */
+const PUBP=['id','name','call','gender','photo','parentFamily','families'],PUBF=['id','husband','wife','children'];
+const showDetails=()=>EDIT||VIEWD||(!!S.cloud&&(!!SY.acc||!!SY.rt));
+function buildRec(kind,existing,pub,priv){
+  const pk=kind==='p'?PUBP:PUBF,r={};
+  const pubSrc=pub||existing;
+  if(pubSrc)pk.forEach(k=>{if(pubSrc[k]!==undefined)r[k]=pubSrc[k];});
+  const privSrc=priv||existing;
+  if(privSrc)Object.keys(privSrc).forEach(k=>{if(!pk.includes(k)&&k!=='_t')r[k]=privSrc[k];});
+  const d=kind==='p'?blank():{marriage:'',notes:'',photos:[],children:[],husband:'',wife:''};
+  Object.keys(d).forEach(k=>{if(r[k]===undefined)r[k]=d[k];});
+  return r;
+}
+function splitRec(kind,rec){
+  const pk=kind==='p'?PUBP:PUBF,pub={_t:kind},priv={};
+  Object.keys(rec).forEach(k=>{(pk.includes(k)?pub:priv)[k]=rec[k];});
+  return {pub:pub,priv:priv};
+}
+async function authCall(kind,body){
+  const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:'+kind+'?key='+encodeURIComponent(CLOUD.apiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||('auth '+r.status));return j;
+}
+async function getToken(){
+  if(TOKEN&&Date.now()<TOKEN_EXP)return TOKEN;
+  if(!PWMEM)return '';
+  try{setTok(await authCall('signInWithPassword',{email:editorEmail(),password:PWMEM,returnSecureToken:true}));}
+  catch(e){
+    if(/INVALID_LOGIN_CREDENTIALS|INVALID_PASSWORD/.test(String(e.message))){delete S.pw;PWMEM='';TOKEN='';save();setEdit(false);toast('The editing password was changed. Unlock again with the new password.',6000);}
+    throw e;
+  }
+  return TOKEN;
+}
+async function verifyEditPw(pw){
+  if(S.enc){const dk=await unwrap('ke',pw);if(!dk)return false;DKMEM=dk;if(!loadPriv()){DKMEM=null;return false;}return true;}
+  if(hasPw()&&checkPw(pw))return true;
+  if(cloudOn()&&navigator.onLine!==false){
+    try{setTok(await authCall('signInWithPassword',{email:editorEmail(),password:pw,returnSecureToken:true}));setPw(pw);return true;}catch(e){return false;}
+  }
+  return false;
+}
+async function refreshFam(){
+  const r=await fetch('https://securetoken.googleapis.com/v1/token?key='+encodeURIComponent(CLOUD.apiKey),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(SY.rt)});
+  const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||('refresh '+r.status));
+  setFTok({idToken:j.id_token,expiresIn:j.expires_in});if(j.refresh_token)SY.rt=j.refresh_token;
+  return FTOKEN;
+}
+async function privToken(){
+  if(PWMEM){try{return await getToken();}catch(e){}}
+  if(SY.rt){
+    try{return(FTOKEN&&Date.now()<FTOKEN_EXP)?FTOKEN:await refreshFam();}
+    catch(e){if(/TOKEN_EXPIRED|INVALID_REFRESH_TOKEN|USER_DISABLED|USER_NOT_FOUND|CREDENTIAL/.test(String(e.message)))revokeFamily(true);}
+  }
+  return '';
+}
+function wipePrivate(){
+  [['p',S.people],['f',S.families]].forEach(a=>{const g=a[1];Object.keys(g).forEach(id=>{g[id]=buildRec(a[0],g[id],g[id],{});SNAP[id]=JSON.stringify(g[id]);});});
+  SY.pu={};
+}
+function revokeFamily(note){
+  wipePrivate();SY.rt='';SY.fk='';SY.acc=false;FTOKEN='';
+  dbSet(KEY+':sync',SY).catch(()=>{});
+  if(note)toast('The family code was changed. Enter the new code to see full details again.',6000);
+  render();if(modalOpen&&VIEW)refresh();
+}
+async function ensureAccount(pw){
+  let j;
+  try{j=await authCall('signUp',{email:editorEmail(),password:pw,returnSecureToken:true});}
+  catch(e){if(String(e.message).indexOf('EMAIL_EXISTS')===0)j=await authCall('signInWithPassword',{email:editorEmail(),password:pw,returnSecureToken:true});else throw e;}
+  setTok(j);
+}
+async function jget(path,tok){const r=await fetch(dbBase()+'/'+path+'.json'+(tok?'?auth='+encodeURIComponent(tok):''),{cache:'no-store'});if(!r.ok)throw new Error('GET '+r.status);return r.json();}
+async function jpatch(body,tok){const r=await fetch(dbBase()+'.json?auth='+encodeURIComponent(tok),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw new Error('PATCH '+r.status);}
+function friendly(m){
+  m=String(m||'');
+  if(/OPERATION_NOT_ALLOWED/.test(m))return 'Email/Password sign-in is not turned on in your Firebase project.';
+  if(/INVALID_LOGIN_CREDENTIALS|INVALID_PASSWORD|EMAIL_NOT_FOUND/.test(m))return 'That password is not correct for the online account.';
+  if(/WEAK_PASSWORD/.test(m))return 'Firebase needs a password of at least 6 characters.';
+  if(/TOO_MANY_ATTEMPTS/.test(m))return 'Too many attempts. Wait a few minutes and try again.';
+  if(/401|403/.test(m))return 'The database refused the change. Check the database rules.';
+  if(/Failed to fetch|NetworkError|Load failed/i.test(m))return 'No internet connection.';
+  return m;
+}
+const metaJson=()=>JSON.stringify({t:S.title,r:S.rootFamily,k:S.fk||''});
+function snapInit(){SNAP={};Object.keys(S.people).forEach(id=>SNAP[id]=JSON.stringify(S.people[id]));Object.keys(S.families).forEach(id=>SNAP[id]=JSON.stringify(S.families[id]));SNAP.__m=metaJson();}
+function stampChanges(){
+  const now=Date.now(),live={};
+  [S.people,S.families].forEach(g=>{for(const id in g){live[id]=1;const j=JSON.stringify(g[id]);if(SNAP[id]!==j){SNAP[id]=j;S.u[id]=now;delete S.del[id];}}});
+  for(const id in SNAP){if(id==='__m'||live[id])continue;delete SNAP[id];delete S.u[id];S.del[id]=now;}
+  const m=metaJson();if(SNAP.__m!==m){SNAP.__m=m;S.mu=now;}
+}
+function pendingCount(){
+  let n=0;
+  [S.people,S.families].forEach(g=>{for(const id in g)if((S.u[id]||0)>(SY.ru[id]||0))n++;});
+  for(const id in S.del)if((S.del[id]||0)>(SY.rd[id]||0))n++;
+  if((S.mu||0)>(SY.rmu||0))n++;
+  return n;
+}
+function privGaps(){let n=0;for(const id in SY.ru){if((S.people[id]||S.families[id])&&(SY.pu[id]||0)<SY.ru[id])n++;}return n;}
+function repairAdd(){
+  Object.values(S.people).forEach(p=>{if(p.parentFamily){const f=S.families[p.parentFamily];if(f&&!f.children.includes(p.id))f.children.push(p.id);}});
+  Object.values(S.families).forEach(f=>{[f.husband,f.wife].forEach(pid=>{const p=S.people[pid];if(p&&!p.families.includes(f.id))p.families.push(f.id);});});
+}
+function hardRepair(W){
+  Object.keys(W.families).forEach(fid=>{const f=W.families[fid];if(!W.people[f.husband]||!W.people[f.wife])delete W.families[fid];});
+  Object.values(W.people).forEach(p=>{p.families=p.families.filter(fid=>W.families[fid]);});
+  if(W.rootFamily&&!W.families[W.rootFamily])W.rootFamily=null;
+}
+async function pull(){
+  const r3=await Promise.all([jget('idx'),jget('del'),jget('meta')]);
+  const rIdx=r3[0]||{},rDel=r3[1]||{},meta=r3[2];
+  if(meta&&SY.rt&&SY.fk&&(meta.fk||'')!==SY.fk&&!PWMEM)revokeFamily(true);
+  const rtok=await privToken();
+  const W={people:Object.assign({},S.people),families:Object.assign({},S.families),u:Object.assign({},S.u),del:Object.assign({},S.del),title:S.title,rootFamily:S.rootFamily,fk:S.fk||'',mu:S.mu||0};
+  const applied=[],newRu={},newRd={},newPu={};let changed=false;
+  if(meta&&(meta.u||0)>W.mu){W.title=meta.t||'';W.rootFamily=meta.r||null;W.fk=meta.fk||'';W.mu=meta.u;changed=true;}
+  for(const id in rDel){
+    const ts=rDel[id];newRd[id]=ts;
+    if((W.people[id]||W.families[id])&&(W.u[id]||0)<=ts){delete W.people[id];delete W.families[id];delete W.u[id];changed=true;}
+  }
+  const need=[];
+  for(const id in rIdx){
+    const ts=rIdx[id];newRu[id]=ts;
+    if(W.del[id]&&W.del[id]>ts)continue;
+    if(rDel[id]&&rDel[id]>=ts)continue;
+    const have=W.people[id]||W.families[id];
+    if(have&&(W.u[id]||0)>ts)continue;
+    const needPub=!have||(W.u[id]||0)<ts;
+    const needPriv=!!rtok&&(SY.pu[id]||0)<ts;
+    if(needPub||needPriv)need.push({id:id,needPub:needPub,needPriv:needPriv});
+  }
+  const got=[];let denied=false;
+  for(let i=0;i<need.length;i+=6){
+    got.push(...await Promise.all(need.slice(i,i+6).map(async n=>{
+      const out={id:n.id,needPub:n.needPub,needPriv:n.needPriv,pub:null,priv:null};
+      if(n.needPub)out.pub=await jget('rec/'+n.id);
+      if(n.needPriv){try{out.priv=(await jget('priv/'+n.id,rtok))||{};}catch(e){if(/401|403/.test(String(e.message)))denied=true;else throw e;}}
+      return out;
+    })));
+  }
+  if(denied){if(SY.rt&&!PWMEM)revokeFamily(true);return;}
+  got.forEach(g=>{
+    if(g.needPub&&!g.pub){delete newRu[g.id];return;}
+    const existing=W.people[g.id]||W.families[g.id];
+    const kind=g.pub?(g.pub._t==='f'?'f':'p'):(W.families[g.id]?'f':'p');
+    const rec=buildRec(kind,existing,g.pub,g.priv);
+    if(kind==='f'){W.families[g.id]=rec;delete W.people[g.id];}else{W.people[g.id]=rec;delete W.families[g.id];}
+    if(g.needPub)W.u[g.id]=rIdx[g.id];
+    if(g.needPriv)newPu[g.id]=rIdx[g.id];
+    delete W.del[g.id];applied.push(g.id);changed=true;
+  });
+  if(changed){
+    normalize(W);
+    const bad=()=>{
+      for(const p of Object.values(W.people))for(const fid of p.families)if(!W.families[fid])return true;
+      for(const f of Object.values(W.families))if(!W.people[f.husband]||!W.people[f.wife])return true;
+      return !!(W.rootFamily&&!W.families[W.rootFamily]);
+    };
+    if(bad()){BADN++;if(BADN<3)throw new Error('INCONSISTENT');hardRepair(W);}
+    BADN=0;
+    S.people=W.people;S.families=W.families;S.u=W.u;S.title=W.title;S.rootFamily=W.rootFamily;S.fk=W.fk;S.mu=W.mu;
+    applied.forEach(id=>{const r=S.people[id]||S.families[id];if(r)SNAP[id]=JSON.stringify(r);});
+    Object.keys(SNAP).forEach(id=>{if(id!=='__m'&&!S.people[id]&&!S.families[id])delete SNAP[id];});
+    SNAP.__m=metaJson();
+    repairAdd();
+  }
+  Object.assign(SY.ru,newRu);Object.assign(SY.rd,newRd);Object.assign(SY.pu,newPu);SY.rmu=meta?(meta.u||0):0;
+  if(changed){render();if(modalOpen&&VIEW)refresh();save();}
+}
+async function push(){
+  const tok=await getToken();if(!tok)return;
+  const ops=[];
+  const add=(g,kind)=>Object.keys(g).forEach(id=>{
+    if((S.u[id]||0)>(SY.ru[id]||0)){
+      const sp=splitRec(kind,g[id]);const b={};
+      b['rec/'+id]=sp.pub;b['priv/'+id]=sp.priv;b['idx/'+id]=S.u[id];b['del/'+id]=null;
+      ops.push({id:id,ts:S.u[id],body:b,size:JSON.stringify(sp.pub).length+JSON.stringify(sp.priv).length,t:'r'});
+    }
+  });
+  add(S.people,'p');add(S.families,'f');
+  Object.keys(S.del).forEach(id=>{if((S.del[id]||0)>(SY.rd[id]||0)){const b={};b['rec/'+id]=null;b['priv/'+id]=null;b['idx/'+id]=null;b['del/'+id]=S.del[id];ops.push({id:id,ts:S.del[id],body:b,size:80,t:'d'});}});
+  if((S.mu||0)>(SY.rmu||0))ops.push({id:'__m',ts:S.mu,body:{meta:{t:S.title||'',r:S.rootFamily||null,fk:S.fk||null,u:S.mu}},size:600,t:'m'});
+  let batch=[],sz=0;
+  const flush=async()=>{
+    if(!batch.length)return;
+    const body={};batch.forEach(o=>Object.assign(body,o.body));
+    await jpatch(body,tok);
+    batch.forEach(o=>{if(o.t==='r'){SY.ru[o.id]=o.ts;SY.pu[o.id]=o.ts;}else if(o.t==='d')SY.rd[o.id]=o.ts;else SY.rmu=o.ts;});
+    batch=[];sz=0;
+  };
+  for(const o of ops){if(sz+o.size>1500000&&batch.length)await flush();batch.push(o);sz+=o.size;}
+  await flush();
+}
+async function syncOnce(manual){
+  SYNCERR='';
+  try{
+    await pull();
+    if(PWMEM&&pendingCount())await push();
+    SY.last=Date.now();
+    try{await dbSet(KEY+':sync',SY);}catch(e){}
+    CLOUDMSG=S.rootFamily?'':'No family tree was found at this link.';
+    if(manual)toast(pendingCount()?'Synced. Some changes are waiting for the password.':'Synced.',2500);
+  }catch(e){
+    const m=String(e&&e.message||e);
+    if(m==='INCONSISTENT')setTimeout(()=>syncNow(),8000);
+    SYNCERR=(e instanceof TypeError||/Failed to fetch|NetworkError|Load failed/i.test(m))?'offline':m;
+    if(!S.rootFamily)CLOUDMSG=SYNCERR==='offline'?'Connect to the internet to open this family tree for the first time.':'Could not open the family tree. Try again.';
+    if(manual)toast(SYNCERR==='offline'?'No internet connection. Your changes are saved on this phone and will upload later.':'Sync did not finish: '+friendly(m),4500);
+  }
+  updateNote();if(!S.rootFamily)render();
+}
+function syncNow(manual){
+  if(!cloudOn())return Promise.resolve();
+  if(SYNCP){syncAgain=true;return SYNCP;}
+  SYNCP=(async()=>{do{syncAgain=false;await syncOnce(manual);}while(syncAgain);})().finally(()=>{SYNCP=null;});
+  return SYNCP;
+}
+function schedSync(){clearTimeout(syncT);syncT=setTimeout(()=>syncNow(),2500);}
+function lockEditing(){
+  const done=()=>{PWMEM='';TOKEN='';};
+  if(cloudOn()&&navigator.onLine!==false)syncNow().then(done,done);else done();
+  setEdit(false);if(!VIEWD)relock();
+}
+async function enableCloud(){
+  if(!cloudConfigured()){await tell('Online sharing is not set up in this file yet. Paste your Firebase details at the top of the script, then try again.');return;}
+  if(!await requireEdit())return;
+  const pw=PWMEM||await askPassword('Enter your editing password to turn on online sharing.',false);
+  if(pw===null)return;
+  if(pw.length<6){await tell('Online sharing needs a password of at least 6 characters. Use Change password first.');return;}
+  PWMEM=pw;
+  try{await ensureAccount(pw);}catch(e){await tell(friendly(e.message||e));return;}
+  S.cloud=true;const now=Date.now();
+  Object.keys(S.people).concat(Object.keys(S.families)).forEach(id=>{S.u[id]=now;});S.mu=now;
+  SY={ru:{},rd:{},pu:{},rmu:0,last:0,rt:'',fk:'',acc:true};save();
+  await syncNow(true);
+  if(!S.fk)await setFamilyCode();
+}
+async function cloudChangePw(np){
+  const tok=await getToken();if(!tok)throw new Error('Not signed in');
+  setTok(await authCall('update',{idToken:tok,password:np,returnSecureToken:true}));
+}
+async function setFamilyCode(){
+  if(!cloudOn())return;
+  if(!await requireEdit())return;
+  const code=await askPassword('Create a family code. People you give it to can see full details but cannot edit. Use a different code from your editing password.',true);
+  if(code===null)return;
+  if(code===PWMEM){await tell('Please use a different code from your editing password.');return;}
+  const fk=(Math.random().toString(36).slice(2,10)+'abcdefgh').slice(0,8);
+  let j;
+  try{j=await authCall('signUp',{email:famEmail(fk),password:code,returnSecureToken:true});}
+  catch(e){await tell(friendly(e.message||e));return;}
+  S.fk=fk;SY.fk=fk;SY.rt=j.refreshToken;SY.acc=true;setFTok(j);
+  stampChanges();save();await syncNow(true);
+}
+async function enterFamilyCode(){
+  if(!cloudOn())return;
+  if(navigator.onLine===false){await tell('Connect to the internet to enter the family code.');return;}
+  await syncNow();
+  if(!S.fk){await tell('No family code has been created for this family tree yet. Ask the person who looks after it.');return;}
+  let tmp=null;
+  const code=await askPassword('Enter the family code.',false,async c=>{try{tmp=await authCall('signInWithPassword',{email:famEmail(S.fk),password:c,returnSecureToken:true});return true;}catch(e){return false;}});
+  if(code===null||!tmp)return;
+  SY.rt=tmp.refreshToken;SY.fk=S.fk;SY.acc=true;setFTok(tmp);
+  try{await dbSet(KEY+':sync',SY);}catch(e){}
+  await syncNow(true);render();
+}
+function leaveFamily(){
+  if(!PWMEM)wipePrivate();
+  SY.rt='';SY.fk='';SY.acc=false;FTOKEN='';
+  dbSet(KEY+':sync',SY).catch(()=>{});
+  render();
+}
+async function shareLink(){
+  if(!/^https?:$/.test(location.protocol)){await tell('To share a link, open this app from its web address (for example your GitHub Pages link) and tap Copy share link there.');return;}
+  const link=location.origin+location.pathname+'?t='+S.id;
+  try{if(navigator.share){await navigator.share({title:S.title||'Family Tree',text:'Open our family tree:',url:link});return;}}catch(e){if(e&&e.name==='AbortError')return;}
+  try{await navigator.clipboard.writeText(link);toast('Link copied.',3000);return;}catch(e){}
+  await askText('Copy this link',link);
+}
+function cloudMenu(){
+  if(!cloudConfigured())return '<p class="empty">Not set up in this file yet. Add your Firebase details at the top of the script to turn it on.</p>';
+  if(!S.cloud)return '<p class="empty">Share this tree with a link. Visitors see only names, photos and the tree. Family members with the family code see everything. Only people with the editing password can change it.</p><button class="btn gold" data-act="cloud-on">Turn on online sharing</button>';
+  const n=pendingCount();
+  const t=SY.last?new Date(SY.last).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'';
+  return '<p class="empty">Online sharing is on. '+(t?'Last synced at '+esc(t)+'. ':'Not synced yet. ')+(n?n+(n>1?' changes are':' change is')+' waiting to upload.':'')+'</p><button class="btn primary" data-act="share">Copy share link</button><button class="btn" data-act="sync">Sync now</button>';
+}
+function famMenu(){
+  if(!cloudConfigured()||!S.cloud)return '';
+  let h='<div class="sec"><h4>Family access</h4>';
+  if(EDIT)h+='<p class="empty">'+(S.fk?'A family code is set. People who have it can see full details but cannot edit.':'No family code yet. Until you create one, only editors can see full details.')+'</p><button class="btn gold" data-act="fam-set">'+(S.fk?'Change family code':'Create family code')+'</button>';
+  else if(SY.rt)h+='<p class="empty">This phone has family access, so full details are visible.</p><button class="btn" data-act="fam-leave">Leave family access</button>';
+  else if(SY.acc)h+='<p class="empty">Full details are visible here because editing was unlocked on this phone. Enter the family code to keep them updated without the editing password.</p><button class="btn" data-act="fam-enter">Enter family code</button>';
+  else h+='<p class="empty">Visitors see only names, photos and the tree. Family members can enter the family code to see full details.</p><button class="btn primary" data-act="fam-enter">Enter family code</button>';
+  return h+'</div>';
+}
+
+/* ---------- menu, backup, heirloom ---------- */
+function stamp(){return new Date().toISOString().slice(0,10);}
+function slug(){return (S.title||'family-tree').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'family-tree';}
+async function deliver(blob,name,type){
+  const mobile=/Android|iPhone|iPad/i.test(navigator.userAgent);
+  try{const file=new File([blob],name,{type:type});if(mobile&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return;}}catch(e){if(e&&e.name==='AbortError')return;}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);
+}
+function backupNow(){S.lastBackup=Date.now();save();updateNote();deliver(new Blob([JSON.stringify(toStore())],{type:'application/json'}),slug()+'-backup-'+stamp()+'.json','application/json');}
+function heirloomHTML(){
+  const c=document.documentElement.cloneNode(true);
+  c.querySelector('#root').innerHTML='';c.querySelector('#modal').innerHTML='';c.querySelector('#modal').className='';c.querySelector('#layers').innerHTML='';c.querySelector('#dlg').innerHTML='';c.querySelector('#dlg').className='';
+  {const tt=c.querySelector('#toast');if(tt){tt.className='';tt.textContent='';}}
+  c.querySelector('#title').textContent='Family Tree';c.querySelector('#note').removeAttribute('style');c.querySelector('#note').textContent='';
+  {const x=c.querySelector('#pgstyle');if(x)x.remove();const y=c.querySelector('#printarea');if(y)y.innerHTML='';}
+  c.querySelector('#seed').textContent=JSON.stringify(toStore()).replace(/</g,'\\u003c');
+  return '<!DOCTYPE html>\n'+c.outerHTML;
+}
+/* A heirloom is one big file. Very large files will not open on many phones and browsers, so photos in the
+   heirloom copy are made smaller when the total is big. The tree on this phone is not touched. */
+const HEIRLOOM_LIMIT=4.5*1048576;
+function shrinkSrc(src,max,kb){
+  return new Promise(res=>{const img=new Image();img.onerror=()=>res(src);img.onload=()=>{try{const out=encodeImage(img,max,.78,false,kb);res(dataBytes(out)<dataBytes(src)?out:src);}catch(e){res(src);}};img.src=src;});
+}
+async function heirloomNow(){
+  S.lastBackup=Date.now();save();updateNote();
+  const all=[];const add=o=>{(o.photos||[]).forEach(ph=>{if(ph&&ph.src)all.push(ph);});};
+  Object.values(S.people).forEach(add);Object.values(S.families).forEach(add);
+  let html=heirloomHTML(),swaps=null;
+  if(html.length>HEIRLOOM_LIMIT&&all.length){
+    toast('Making the photos smaller so the file opens easily on other phones. Please wait…',60000);
+    const lvls=[[1000,110],[800,70],[640,45]];
+    for(const [mx,kb] of lvls){
+      swaps=[];
+      for(const ph of all)swaps.push([ph,ph.src,await shrinkSrc(ph.src,mx,kb)]);
+      swaps.forEach(s=>{s[0].src=s[2];});
+      try{html=heirloomHTML();}finally{swaps.forEach(s=>{s[0].src=s[1];});}
+      if(html.length<=HEIRLOOM_LIMIT)break;
+    }
+  }
+  { const tt=$('#toast'); if(tt)tt.classList.remove('show'); }
+  const mb=(html.length/1048576).toFixed(1);
+  await deliver(new Blob([html],{type:'text/html'}),slug()+'-heirloom-'+stamp()+'.html','text/html');
+  toast('Heirloom copy saved ('+mb+' MB).'+(html.length>8*1048576?' It is still large. Slideshow music files take a lot of space; remove some if it will not open.':''),7000);
+}
+let ACC_OPEN=false,EDIT_OPEN=false,THEME='light',BLOODSET=new Set();
+const BGS=[['default','Default','#f4f5fa'],['cream','Cream','#fbf6e9'],['sky','Sky','#eaf4fb'],['mint','Mint','#eaf6ee'],['rose','Rose','#fbeff1']];
+const UIS=()=>Object.assign({bg:'default',blood:true,idle:5,gapB:4,gapF:4,line:'default',arrows:false},(S&&S.ui)||{});
+const gapBox=n=>n<=4?n*2:8+(n-4)*3, gapFam=n=>n<=4?n*2:8+(n-4)*5;
+function setUI(k,v){S.ui=Object.assign({},S.ui||{});S.ui[k]=v;save();}
+function applyLook(){
+  const h=document.documentElement;const u0=UIS();h.dataset.theme=THEME;h.dataset.bg=u0.bg;h.dataset.line=u0.line||'default';h.dataset.arrows=u0.arrows?'on':'off';
+  h.style.setProperty('--gap-box',gapBox(Math.max(0,Math.min(10,Math.round(+u0.gapB))))+'px');h.style.setProperty('--gap-fam',gapFam(Math.max(0,Math.min(10,Math.round(+u0.gapF))))+'px');
+  const b=$('#theme');if(b){b.textContent=THEME==='dark'?'\u2600':'\u263E';b.setAttribute('aria-label',THEME==='dark'?'Switch to light mode':'Switch to dark mode');}
+}
+function toggleTheme(){THEME=THEME==='dark'?'light':'dark';try{dbSet(KEY+':theme',THEME).catch(()=>{});}catch(e){}if(S)setUI('theme',THEME);applyLook();}
+function computeBlood(){
+  const set=new Set();
+  try{
+    const rf=S&&S.rootFamily&&S.families[S.rootFamily];
+    if(rf&&UIS().blood){
+      const walk=pid=>{const p=S.people[pid];if(!p)return;(p.families||[]).forEach(fid=>{const f=S.families[fid];if(f)(f.children||[]).forEach(c=>{if(!set.has(c)){set.add(c);walk(c);}});});};
+      walk(rf.husband);
+    }
+  }catch(e){}
+  BLOODSET=set;
+}
+function applyChrome(){const f=$('#find');if(f)f.hidden=!showDetails();}
+function sizesHTML(u){
+  const ppl=Object.values(S.people).sort((a,b)=>a.name.localeCompare(b.name)),all=u.sizeAll||{};
+  const lv=n=>['Normal','Large','Extra large'].map((t,i)=>'<option value="'+i+'"'+(+n===i?' selected':'')+'>'+t+'</option>').join('');
+  return '<h4>Expand the boxes</h4><label>Choose who<select id="xb-who"><option value="*">All family members</option>'+ppl.map(p=>'<option value="'+p.id+'">'+esc(p.name)+((u.sizes&&u.sizes[p.id])?' (custom)':'')+'</option>').join('')+'</select></label>'+
+    '<label>Box size<select id="xb-box">'+lv(all.box||0)+'</select></label><label>Passport photo size in the box<select id="xb-photo">'+lv(all.photo||0)+'</select></label>'+
+    '<button class="btn" data-act="xb-reset">Put every box back to normal size</button>';
+}
+function treeLookHTML(u){
+  const opts=(cur,def)=>Array.from({length:11},(_,i)=>'<option value="'+i+'"'+(+cur===i?' selected':'')+'>'+i+(i===def?' (normal)':'')+'</option>').join('');
+  return '<label>Space between boxes (0 to 10)<select id="gap-b">'+opts(u.gapB,4)+'</select></label>'+
+    '<label>Space between families (0 to 10)<select id="gap-f">'+opts(u.gapF,4)+'</select></label>'+
+    '<label>Link lines<select id="line-sel">'+[['default','Normal (default)'],['medium','Medium'],['thick','Thick'],['xthick','Extra thick']].map(o=>'<option value="'+o[0]+'"'+(u.line===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></label>'+
+    '<button class="btn" data-act="arrows-t">Arrows on the links: '+(u.arrows?'On':'Off')+'</button>'+sizesHTML(u)+'<button class="btn" data-act="look-reset">Reset the look to normal</button>';
+}
+function lookHTML(){
+  const u=UIS(),rf=S.rootFamily&&S.families[S.rootFamily],rp=rf&&S.people[rf.husband],rn=rp?callName(rp):'the founder';
+  return '<h4>Appearance</h4>'+
+    '<div class="swatches" role="group" aria-label="Background colour">'+BGS.map(b=>'<button class="sw'+(u.bg===b[0]?' on':'')+'" data-act="bg" data-id="'+b[0]+'" style="background:'+b[2]+'" aria-label="'+b[1]+' background"><span>'+b[1]+'</span></button>').join('')+'</div>'+
+    '<button class="btn" data-act="blood-t">Green borders for the blood family of '+esc(rn)+': '+(u.blood?'On':'Off')+'</button>'+treeLookHTML(u);
+}
+function accessSection(){
+  const open=EDIT||VIEWD;
+  let h='<details class="acc" data-k="acc"'+(ACC_OPEN?' open':'')+'><summary>Access details'+(open?' <span class="st on">open</span>':'')+'</summary><div class="accb">';
+  if(!open){
+    h+='<p class="empty">'+(hasVpw()?'Dates, addresses, photos and the family tools are locked. Enter the details password to open them. It is a different password from the editing one.':'No details password yet, so everything in this file is still readable by anyone who opens it. Open the Edit section, unlock editing, then create one there. This also encrypts the details and gives you a written recovery phrase.')+'</p>';
+    if(hasVpw())h+='<button class="btn primary" data-act="access">Access details</button><button class="btn" data-act="recover">Forgot a password?</button>';
+  }else{
+    h+='<p class="empty">'+(EDIT?'Details are visible because editing is unlocked.':'Details are visible.')+'</p>';
+    if(VIEWD&&!EDIT)h+='<button class="btn" data-act="hide-details">Hide details</button>';
+    h+='<h4>Family tools</h4><button class="btn" data-act="find">Find a person</button><button class="btn" data-act="events">Birthdays and anniversaries</button><button class="btn" data-act="related">How are we related?</button><button class="btn" data-act="bios">Family biographies</button><button class="btn" data-act="print-tree">Print or save the whole tree as PDF</button>';
+    h+='<h4>Backup</h4><button class="btn" data-act="restore">Restore from a backup file</button>';
+    h+=lookHTML();
+  }
+  return h+'</div></details>';
+}
+function editSection(){
+  const last=S.lastBackup?'Last backup: '+new Date(S.lastBackup).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}):'No backup saved yet.';
+  let h='<details class="acc" data-k="edit"'+(EDIT_OPEN?' open':'')+'><summary>Edit'+(EDIT?' <span class="st on">open</span>':'')+'</summary><div class="accb">';
+  h+='<p class="empty">'+(EDIT?'Editing is unlocked.':(hasPw()?'Editing is locked with a password.':'No password yet. Unlock to create one.'))+'</p>';
+  if(!EDIT)h+='<button class="btn primary" data-act="unlock">Unlock editing</button>';
+  else{
+    h+='<button class="btn" data-act="lock">Lock editing</button><button class="btn" data-act="chpw">Change password</button>';
+    h+='<button class="btn gold" data-act="vpw-set">'+(hasVpw()?'Change details password':'Create details password')+'</button>';
+    if(S.enc)h+='<button class="btn" data-act="mk-rec">'+(S.enc.kr?'Make a new recovery phrase':'Make a recovery phrase')+'</button>';
+    h+='<button class="btn" data-act="rename">Rename the family tree</button><button class="btn" data-act="bios-edit">Write or edit biographies</button>';
+    h+='<h4>Keep it safe</h4><p class="empty">The tree saves on this phone automatically. '+esc(last)+'</p><button class="btn primary" data-act="backup">Save backup file</button><button class="btn gold" data-act="heirloom">Save heirloom copy to hand down</button><p class="empty">The heirloom copy is one file with the app and the whole tree inside it. Give it to the next generation and it opens the same tree. Send it by WhatsApp or email, or keep it on a flash drive.</p>';
+    const idle=Math.max(1,+UIS().idle||5);
+    h+='<h4>Auto-lock</h4><label>Lock editing and details after this much time with no use<select id="idle-sel">'+[1,2,5,10,15,30].map(m=>'<option value="'+m+'"'+(idle===m?' selected':'')+'>'+m+(m===1?' minute':' minutes')+'</option>').join('')+'</select></label>';
+  }
+  return h+'</div></details>';
+}
+function showMenu(){
+  VIEW=null;
+  setModal('<div class="sh"><h2>Menu</h2><button class="x" data-close aria-label="Close">&#10005;</button></div><div class="sb">'+
+    '<div class="sec"><h4>Family slideshow</h4><p class="empty">Plays the photos of every family one after another. It shows the parents\u2019 names first, then their pictures, then the next parents, and starts again at the end. A password is needed.</p><button class="btn primary" data-act="ss-all">Play all slideshows</button>'+genMusicRow()+'</div>'+updSection()+(S.cloud?'':accessSection())+editSection()+
+    (cloudConfigured()?'<div class="sec"><h4>Online sharing</h4>'+cloudMenu()+'</div>':'')+famMenu()+'</div>');
+}
+async function applyRestore(o){
+  try{
+    if(!o||typeof o!=='object'||!o.people||!o.families||!('rootFamily' in o))throw 0;
+    if((+o.dv||0)>DATAV&&!await askConfirm('This backup was made with a newer version of the app. Newer features may not show here, but nothing is lost. Restore anyway?','Restore anyway'))return;
+    if((+o.dv||0)<=DATAV)migrateData(o);
+    if(S.rootFamily&&!await askConfirm('Replace the current tree with this backup?','Replace'))return;
+    const wasEdit=EDIT,wasView=VIEWD,oldDK=DKMEM,oldPW=PWMEM,hadMenu=modalOpen&&VIEW===null;
+    const oldIds=Object.keys(S.people).concat(Object.keys(S.families)),keep={id:S.id,cloud:S.cloud,del:S.del};
+    S=normalize(o);
+    let keepDK=null;
+    if(S.enc&&oldDK&&(wasEdit||wasView)){try{if(S.enc.d&&unseal(oldDK,b64d(S.enc.d)))keepDK=oldDK;}catch(x){}}
+    DKMEM=keepDK;PRIV=false;VIEWD=false;if(S.enc)stripPrivate();
+    S.id=keep.id;S.cloud=keep.cloud;S.del=Object.assign({},keep.del);S.u={};S.mu=0;SNAP={};
+    oldIds.forEach(id=>{if(!S.people[id]&&!S.families[id])S.del[id]=Date.now();});
+    /* stay unlocked (and keep the menu sections open) when the same passwords still apply */
+    const stay=(wasEdit||wasView)&&(!S.enc||!!keepDK);
+    EDIT=false;TOKEN='';PWMEM='';
+    if(stay){if(S.enc&&!loadPriv()){DKMEM=null;}else{EDIT=wasEdit;VIEWD=wasView;PWMEM=oldPW;}}
+    S.savedAt=Date.now();firstRender=true;userZoomed=false;zoom=1;updateLock();
+    if(S.ui&&(S.ui.theme==='dark'||S.ui.theme==='light')){THEME=S.ui.theme;try{dbSet(KEY+':theme',THEME).catch(()=>{});}catch(e){}}
+    applyLook();save();render();updateNote();
+    if(hadMenu)showMenu();else closeModal();
+    toast(EDIT||VIEWD||!(wasEdit||wasView)?'Backup restored.':'Backup restored. It uses different passwords, so enter the password again.',5000);
+  }catch(x){tell('That file is not a family tree backup.');}
+}
+$('#restore').addEventListener('change',e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  const fr=new FileReader();
+  fr.onload=async()=>{let o=null;try{o=JSON.parse(fr.result);}catch(x){await tell('That file is not a family tree backup.');return;}await applyRestore(o);};
+  fr.readAsText(f);
+});
+
+/* ---------- events ---------- */
+document.addEventListener('click',async e=>{
+  const sm=e.target.closest('details.acc>summary');
+  if(sm){const d=sm.parentElement;if(!d.open){document.querySelectorAll('details.acc').forEach(x=>{if(x!==d)x.open=false;});setTimeout(()=>{try{d.scrollIntoView({block:'nearest',behavior:'smooth'});}catch(x){}},80);}return;}
+  const ssBtn=e.target.closest('#ss [data-s]');if(ssBtn){ssAction(ssBtn.dataset.s);return;}
+  const lbBtn=e.target.closest('#lb [data-a]');if(lbBtn){lbAction(lbBtn.dataset.a);return;}
+  const lo=e.target.closest('[data-lb-open]');if(lo){const a=lo.dataset.lbOpen.split(':');openLB(a[0],a[1],+a[2],a[3]==='play');return;}
+  const act=e.target.closest('[data-act]');
+  if(act){
+    const a=act.dataset.act,id=act.dataset.id;
+    if(['edit-p','add-spouse','rm-p','add-child','edit-f','rename','bios-edit','bio-edit-p','bio-switch','bio-write','bio-use-answers'].includes(a)&&!await requireEdit())return;
+    if(['find','events','related','related-p','print-tree','print-p','theme','bg','blood-t','bios','bio-read','bio-p','arrows-t','look-reset','xb-reset'].includes(a)&&!showDetails()){await tell('Enter the details password first. Open Menu, then Access details.');return;}
+    if(['backup','heirloom'].includes(a)&&!EDIT){await tell('Unlock editing first. Open Menu, then the Edit section.');return;}
+    if(a==='ss-all'){startAllSlides();return;}
+    if(a==='upd-save'){const el=$('#upd-link'),u=el?el.value.trim():'';if(u&&!updBase(u)){await tell('The link must start with https://');return;}try{if(u)localStorage.setItem('ft_upd_url',u);else localStorage.removeItem('ft_upd_url');}catch(x){}UPD=null;await checkUpdate(true);return;}
+    if(a==='upd-check'){await checkUpdate(true);return;}
+    if(a==='upd-open'){if(UPD)window.open(UPD.url,'_blank','noopener');return;}
+    if(a==='arrange'){if(!EDIT)return;ARR=(ARR===id?'':id);refresh();return;}
+    if(a==='ph-move'){const q=id.split(':');movePhoto(q[0]+':'+q[1],+q[2],+q[2]+(+q[3]));return;}
+    if(a==='rm-genmusic'){if(!EDIT)return;delete S.genMusic;save();showMenu();toast('General slideshow music removed.',2500);return;}
+    if(a==='start')startWizard();
+    else if(a==='unlock'){if(await requireEdit())showMenu();}
+    else if(a==='access'){
+      let dk=null;
+      const pw=await askPassword('Enter the details password.',false,async c=>{dk=await unwrap('kv',c);return !!dk;});
+      if(pw!==null&&dk){DKMEM=dk;if(!loadPriv()){DKMEM=null;await tell('The details could not be unlocked.');return;}VIEWD=true;render();showMenu();toast('Details are visible. Tap Hide details when you finish.',4000);}
+    }
+    else if(a==='hide-details'){VIEWD=false;if(!EDIT)relock();render();showMenu();toast('Details hidden.',2500);}
+    else if(a==='vpw-set'){
+      if(!await requireEdit())return;
+      const np=await askPassword('Create the details password. It must be different from the editing password.',true);
+      if(np===null)return;
+      if(np===PWMEM||checkPw(np)||(S.enc&&await unwrap('ke',np))){await tell('Please use a different password from the editing one.');return;}
+      toast('Locking the details with strong encryption. Please wait\u2026',60000);
+      try{if(S.enc){S.enc.kv=await wrapFor(np,dkBytes());save();}else await encSetup(PWMEM,np);}
+      catch(e){await tell('The password could not be set: '+(e&&e.message||e));return;}
+      toast('Details password saved. The details are now encrypted.',4000);
+      if(!S.enc.kr){const okr=await makeRecovery();if(!okr)toast('No recovery phrase yet. You can make one from the menu.',5000);}
+      showMenu();
+    }
+    else if(a==='lock'){lockEditing();showMenu();toast('Editing is locked.',2500);}
+    else if(a==='chpw'){
+      const np=await askPassword('Choose a new password.',true);
+      if(np!==null){
+        if(S.enc&&await unwrap('kv',np)){await tell('Please use a different password from the details password.');return;}
+        if(cloudOn()){try{await cloudChangePw(np);}catch(e){await tell('The password could not be changed online ('+friendly(e.message||e)+'). Connect to the internet and try again.');return;}}
+        if(S.enc){try{S.enc.ke=await wrapFor(np,dkBytes());save();}catch(e){await tell('The password could not be changed.');return;}}else setPw(np);PWMEM=np;toast('Password changed.',3000);
+      }
+    }
+    else if(a==='cloud-on'){const inM=!!act.closest('#modal');await enableCloud();if(inM)showMenu();}
+    else if(a==='share')shareLink();
+    else if(a==='fam-set'){await setFamilyCode();showMenu();}
+    else if(a==='fam-enter'){await enterFamilyCode();showMenu();}
+    else if(a==='fam-leave'){if(await askConfirm('Leave family access on this phone? The full details will be removed from this phone.','Leave')){leaveFamily();showMenu();}}
+    else if(a==='sync'){const inM=!!act.closest('#modal');await syncNow(true);if(inM)showMenu();}
+    else if(a==='restore'){if(S.rootFamily&&!await requireEdit())return;$('#restore').click();}
+    else if(a==='edit-p')editPerson(id);
+    else if(a==='add-spouse')addSpouse(id);
+    else if(a==='rm-p')removePerson(id);
+    else if(a==='add-child')addChild(id);
+    else if(a==='edit-f')familyForm(id);
+    else if(a==='mk-rec'){
+      if(!EDIT||!S.enc||!DKMEM)return;
+      if(S.enc.kr&&!await askConfirm('This replaces your old recovery phrase. The old words will stop working. Continue?','Continue'))return;
+      if(await makeRecovery())toast('Recovery phrase saved. Keep the paper safe.',5000);
+      showMenu();
+    }
+    else if(a==='recover'){
+      if(!S.enc)return;
+      if(!S.enc.kr){await tell('This file has no recovery phrase yet. One can only be made while editing is unlocked.');return;}
+      let dk=null;
+      const ph=await askPassword('Enter your recovery phrase: the 6 words from your paper, with a space between them.',false,async c=>{dk=await unwrap('kr',normPhrase(c));return !!dk;},true);
+      if(ph===null||!dk)return;
+      let ne=null,nv=null;
+      for(;;){
+        ne=await askPassword('Recovery phrase accepted. Choose a NEW editing password. Use a long one.',true);if(ne===null)return;
+        nv=await askPassword('Now choose a NEW details password. It must be different from the editing password.',true);if(nv===null)return;
+        if(ne!==nv)break;
+        await tell('The two passwords must be different. Please choose them again.');
+      }
+      const keep=DKMEM;DKMEM=dk;
+      try{S.enc.ke=await wrapFor(ne,dkBytes());S.enc.kv=await wrapFor(nv,dkBytes());save();}
+      catch(e){DKMEM=keep;await tell('The passwords could not be changed.');return;}
+      DKMEM=keep;PWMEM='';
+      await tell('Done. Your new passwords are set. Your recovery phrase still works.');
+      showMenu();
+    }
+    else if(a==='theme'){THEME=THEME==='dark'?'light':'dark';dbSet(KEY+':theme',THEME).catch(()=>{});applyLook();showMenu();}
+    else if(a==='bg'){setUI('bg',id);applyLook();showMenu();}
+    else if(a==='blood-t'){setUI('blood',!UIS().blood);render();showMenu();}
+    else if(a==='arrows-t'){setUI('arrows',!UIS().arrows);applyLook();showMenu();}
+    else if(a==='look-reset'){S.ui=Object.assign({},S.ui||{},{bg:'default',blood:true,gapB:4,gapF:4,line:'default',arrows:false,sizeAll:{},sizes:{}});save();applyLook();if(!userZoomed)fitZoom();render();showMenu();}
+    else if(a==='bio-switch'){const q=S.people[id];if(q&&EDIT){q.bioKind=q.bioKind==='auto'?'bio':'auto';save();showBioRead(id);}}
+    else if(a==='xb-reset'){S.ui=Object.assign({},S.ui||{},{sizeAll:{},sizes:{}});save();render();if(!userZoomed){const r=$('#root');fitZoom();if(r)r.scrollLeft=(r.scrollWidth-r.clientWidth)/2;}showMenu();}
+    else if(a==='bios')showBios();
+    else if(a==='bios-edit')showBioPick();
+    else if(a==='bio-read')showBioRead(id);
+    else if(a==='bio-p')showPerson(id);
+    else if(a==='bio-edit-p')showBioForm(id);
+    else if(a==='bio-write')showBioWrite(id);
+    else if(a==='bio-use-answers'){const q=S.people[id];if(q&&EDIT){q.bioHand=false;save();showBioRead(id);}}
+    else if(a==='find')showFind();
+    else if(a==='events')showEvents();
+    else if(a==='related')showRelated();
+    else if(a==='related-p')showRelated(id);
+    else if(a==='print-tree')printTree();
+    else if(a==='print-p')printPerson(id);
+    else if(a==='rm-music'){if(!EDIT)return;const q=id.split(':'),o=q[0]==='p'?S.people[q[1]]:S.families[q[1]];if(o){delete o.music;save();refresh();toast('Music removed.',2500);}}
+    else if(a==='backup')backupNow();
+    else if(a==='heirloom')await heirloomNow();
+    else if(a==='rename'){const t=await askText('Family tree name',S.title);if(t){S.title=t;save();render();}}
+    return;
+  }
+  const bd=e.target.closest('[data-bio]');if(bd){showBioRead(bd.dataset.bio);return;}
+  const be=e.target.closest('[data-bioe]');if(be){showBioForm(be.dataset.bioe);return;}
+  const fd=e.target.closest('[data-find]');if(fd){jumpTo(fd.dataset.find);return;}
+  if(e.target.closest('[data-close]')){closeModal();return;}
+  const fm=e.target.closest('[data-family]');if(fm){tapOpen(fm.dataset.family,true);return;}
+  const pr=e.target.closest('[data-person]');if(pr){tapOpen(pr.dataset.person,false);return;}
+});
+document.addEventListener('change',async e=>{
+  const t=e.target;if(!t.matches||!t.matches('input[data-addphotos]'))return;
+  if(!EDIT){t.value='';return;}
+  const a=t.dataset.addphotos.split(':');const o=a[0]==='p'?S.people[a[1]]:S.families[a[1]];
+  const files=Array.from(t.files);t.value='';if(!o)return;
+  let bad=0,inB=0,outB=0;for(const f of files){try{const src=await readImage(f,1100,.8,false,150);inB+=f.size;outB+=dataBytes(src);o.photos.push({id:uid(),src:src,cap:''});}catch(x){bad++;}}
+  save();refresh();if(inB>outB*1.3)toast('Photos made smaller, same look: '+fmtSize(inB)+' became '+fmtSize(outB)+'.',5000);
+  if(bad)toast(bad+(bad>1?' photos':' photo')+' could not be added. Try JPG or PNG pictures.');
+});
+$('#title').onclick=async()=>{if(!S.rootFamily)return;if(!await requireEdit())return;const t=await askText('Family tree name',S.title);if(t){S.title=t;save();render();}};
+$('#menu').onclick=()=>{if(S){ACC_OPEN=false;EDIT_OPEN=false;showMenu();}};
+$('#lock').onclick=()=>{lockEditing();toast('Editing is locked.',2500);};
+$('#note').onclick=()=>{if(S&&S.rootFamily){ACC_OPEN=false;EDIT_OPEN=false;showMenu();}};
+function fitZoom(){
+  const root=$('#root'),t=$('#tree'),ul=t&&t.querySelector(':scope>ul');if(!root||!ul)return;
+  t.style.zoom='1';
+  const r=ul.getBoundingClientRect(),w=r.width+48,h=r.height+116,hint=root.querySelector('.hint'),hh=hint?hint.offsetHeight:0;
+  const cw=root.clientWidth-6,ch=root.clientHeight-hh-6;
+  zoom=Math.max(.12,Math.min(1,cw/Math.max(w,1),ch/Math.max(h,1)));
+  t.style.zoom=zoom;lastFitW=root.clientWidth;
+}
+const setZoom=z=>{zoom=Math.max(.12,Math.min(1.5,z));userZoomed=true;const t=$('#tree');if(t)t.style.zoom=zoom;};
+$('#zin').onclick=()=>setZoom(zoom*1.35);$('#zout').onclick=()=>setZoom(zoom/1.35);
+let fitT=null;
+addEventListener('resize',()=>{clearTimeout(fitT);fitT=setTimeout(()=>{const root=$('#root');if(!userZoomed&&S&&S.rootFamily&&root&&root.clientWidth!==lastFitW){fitZoom();root.scrollLeft=(root.scrollWidth-root.clientWidth)/2;}},250);});
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(SS||LB)popLayer();else closeModal();}else if(SS&&e.key==='ArrowRight')ssGo(1,true);else if(SS&&e.key==='ArrowLeft')ssGo(-1,true);else if(LB&&e.key==='ArrowRight')lbGo(1);else if(LB&&e.key==='ArrowLeft')lbGo(-1);});
+
+/* ---------- start ---------- */
+document.addEventListener('input',e=>{const t=e.target;if(t&&t.id==='srch')findList(t.value);if(t&&t.id==='bsrch')bioList(t.value);if(t&&t.id==='besrch')bioPickList(t.value);});
+document.addEventListener('change',e=>{const t=e.target;if(t&&(t.id==='rel-a'||t.id==='rel-b'))relShow();});
+document.addEventListener('change',async e=>{
+  const t=e.target;if(!t.matches||!t.matches('input[data-addgenmusic]'))return;
+  if(!EDIT){t.value='';return;}
+  const f=t.files[0];t.value='';if(!f)return;
+  if(f.size>6*1024*1024){await tell('That music file is too big ('+(f.size/1048576).toFixed(1)+' MB). Choose a shorter song, under 6 MB, so the family file stays small enough to share.');return;}
+  try{
+    const src=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(f);});
+    S.genMusic={id:uid(),name:f.name.replace(/\.[a-z0-9]+$/i,''),type:f.type||'',src:src};save();showMenu();toast('Music added. It plays through the whole slideshow.',4000);
+  }catch(x){toast('That music file could not be added.');}
+});
+document.addEventListener('change',async e=>{
+  const t=e.target;if(!t.matches||!t.matches('input[data-addmusic]'))return;
+  if(!EDIT){t.value='';return;}
+  const a=t.dataset.addmusic.split(':'),o=a[0]==='p'?S.people[a[1]]:S.families[a[1]],f=t.files[0];t.value='';if(!o||!f)return;
+  if(f.size>6*1024*1024){await tell('That music file is too big ('+(f.size/1048576).toFixed(1)+' MB). Choose a shorter song, under 6 MB, so the family file stays small enough to share.');return;}
+  try{
+    const src=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(f);});
+    o.music={id:uid(),name:f.name.replace(/\.[a-z0-9]+$/i,''),type:f.type||'',src:src};save();refresh();toast('Music added. It plays when you start the slideshow.',4000);
+  }catch(x){toast('That music file could not be added.');}
+});
+document.addEventListener('change',e=>{
+  const t=e.target;if(!t||!t.id)return;
+  if(t.id==='xb-who'){
+    const cur=t.value==='*'?((S.ui&&S.ui.sizeAll)||{}):sizeFor(S.people[t.value]||{id:''});
+    const b=$('#xb-box'),f=$('#xb-photo');if(b)b.value=String(cur.box||0);if(f)f.value=String(cur.photo||0);return;
+  }
+  if(t.id==='xb-box'||t.id==='xb-photo'){
+    if(!showDetails())return;
+    const who=$('#xb-who').value,bx=+$('#xb-box').value,ph=+$('#xb-photo').value,u=Object.assign({},S.ui||{});
+    if(who==='*'){u.sizeAll={box:bx,photo:ph};u.sizes={};}
+    else{u.sizes=Object.assign({},u.sizes||{});u.sizes[who]={box:bx,photo:ph};const o=$('#xb-who').selectedOptions[0];if(o&&!/\(custom\)$/.test(o.textContent))o.textContent+=' (custom)';}
+    S.ui=u;save();render();
+    if(!userZoomed){const r=$('#root');fitZoom();if(r)r.scrollLeft=(r.scrollWidth-r.clientWidth)/2;}
+    return;
+  }
+  if(t.id==='gap-b'||t.id==='gap-f'||t.id==='line-sel'){
+    if(!showDetails())return;
+    if(t.id==='gap-b')setUI('gapB',+t.value);else if(t.id==='gap-f')setUI('gapF',+t.value);else setUI('line',t.value);
+    applyLook();
+    if(!userZoomed){const root=$('#root');fitZoom();if(root)root.scrollLeft=(root.scrollWidth-root.clientWidth)/2;}
+  }
+});
+$('#find').addEventListener('click',showFind);
+$('#theme').addEventListener('click',toggleTheme);
+(async function boot(){
+  let seed=null;
+  try{const t=$('#seed').textContent.trim();if(t&&t!=='null')seed=JSON.parse(t);}catch(e){}
+  KEY=seed&&seed.id?'tree-'+seed.id:'tree-main';
+  let db=null;
+  try{db=await dbGet(KEY);PERSIST=true;try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}}catch(e){PERSIST=false;}
+  const tp=(new URLSearchParams(location.search).get('t')||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  let useSeed=seed;
+  if(tp&&!(db&&db.id===tp)&&!(seed&&seed.id===tp)){KEY='tree-'+tp;useSeed=null;try{db=await dbGet(KEY);}catch(e){db=null;}}
+  const pick=[useSeed,db].filter(Boolean).sort((a,b)=>(b.savedAt||0)-(a.savedAt||0))[0];
+  S=normalize(pick||emptyState());
+  const newerData=(+S.dv||0)>DATAV;
+  if(!newerData)migrateData(S);
+  if(S.enc)stripPrivate();
+  if(!pick&&tp){S.id=tp;S.cloud=true;}
+  try{const sy=await dbGet(KEY+':sync');if(sy)SY=Object.assign({ru:{},rd:{},pu:{},rmu:0,last:0,rt:'',fk:'',acc:false},sy);}catch(e){}
+  snapInit();
+  try{const lt=+localStorage.getItem('ft_upd_t')||0;if(updLink()&&Date.now()-lt>12*3600e3)setTimeout(()=>checkUpdate(false),4000);}catch(e){}
+  try{if('serviceWorker' in navigator&&/^https:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});}catch(e){}
+  try{const th=await dbGet(KEY+':theme');if(th==='dark'||th==='light')THEME=th;else if(S.ui&&S.ui.theme==='dark')THEME='dark';}catch(e){if(S.ui&&S.ui.theme==='dark')THEME='dark';}
+  applyLook();
+  if(pick&&PERSIST&&pick===useSeed)save();
+  render();updateNote();updateLock();
+  if(newerData)setTimeout(()=>tell('This family tree was saved by a newer version of the app. Everything still opens, but some newer features may not show here. Use the newest app file to see all of it.'),700);
+  if(cloudOn())syncNow();
+  setInterval(()=>{if(cloudOn()&&document.visibilityState==='visible'&&navigator.onLine!==false)syncNow();},60000);
+  addEventListener('online',()=>{if(cloudOn())syncNow();});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cloudOn())syncNow();});
+})();
+})();
+</script>
+
+
+</body></html>

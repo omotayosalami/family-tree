@@ -252,6 +252,7 @@ html[data-theme=dark] .tg input:checked+span{background:#4a5bd0;border-color:#4a
 .arr-h{position:absolute;right:3px;top:3px;width:34px;height:34px;border:0;border-radius:8px;background:rgba(255,255,255,.9);color:var(--indigo);font-size:1.2rem;touch-action:none;cursor:grab}
 .arr-m{display:flex}.arr-m button{flex:1;border:0;border-top:1px solid #c9cee9;background:var(--tint);color:var(--indigo);font-size:1.3rem;padding:4px 0;cursor:pointer}
 .arr-i.drag{opacity:.45}.arr-i.over{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.mrg{margin:6px 0 10px 18px;padding:0;line-height:1.55}.mrg li{margin:2px 0}
 </style>
 </head>
 <body>
@@ -271,6 +272,7 @@ html[data-theme=dark] .tg input:checked+span{background:#4a5bd0;border-color:#4a
 <div id="dlg" class=""></div>
 <div id="toast" role="status" class="">Editing is locked.</div>
 <input type="file" id="restore" accept=".json,application/json" hidden="">
+<input type="file" id="merge" accept=".json,.html,application/json,text/html" hidden="">
 <script id="seed" type="application/json">null</script>
 
 <script>
@@ -299,7 +301,7 @@ function normalize(s){
 function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('family-tree-heirloom',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
 async function dbGet(k){const d=await idb();return new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});}
 async function dbSet(k,v){const d=await idb();return new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);});}
-function save(){S.savedAt=Date.now();clearTimeout(saveT);saveT=setTimeout(async()=>{stampChanges();try{await dbSet(KEY,toStore());PERSIST=true;}catch(e){PERSIST=false;}updateNote();if(S.cloud)schedSync();},300);}
+function save(){S.savedAt=Date.now();clearTimeout(saveT);saveT=setTimeout(async()=>{stampChanges();try{await dbSet(KEY,toStore());PERSIST=true;try{vaultAuto();}catch(x){}}catch(e){PERSIST=false;}updateNote();if(S.cloud)schedSync();},300);}
 
 /* ---------- dates ---------- */
 function parse(d){if(!d)return null;const a=d.split('-').map(Number);if(a.length<3||a.some(isNaN))return null;return new Date(a[0],a[1]-1,a[2]);}
@@ -673,8 +675,153 @@ function showEvents(){
     const items=list.filter(g[1]);if(!items.length)return;
     h+='<h4 class="ev-g">'+g[0]+'</h4>'+items.map(e=>'<button class="ev" '+(e.k==='b'?'data-person="':'data-family="')+e.id+'"><span class="ico">'+(e.k==='b'?'&#127874;':'&#128141;')+'</span><span><b>'+esc(e.name)+'</b><small>'+esc(e.date.toLocaleDateString('en-GB',{day:'numeric',month:'long'})+' \u00b7 '+e.sub)+'</small></span><span class="when">'+(e.days===0?'Today':e.days===1?'Tomorrow':'in '+e.days+' days')+'</span></button>').join('');
   });
-  setModal(modalHead('Birthdays and anniversaries')+'<div class="sb">'+(h||'<p class="empty">No birthdays or anniversaries to show yet. Add dates of birth and marriage dates and they will appear here.</p>')+'</div>');
+  setModal(modalHead('Birthdays and anniversaries')+'<div class="sb">'+(h||'<p class="empty">No birthdays or anniversaries to show yet. Add dates of birth and marriage dates and they will appear here.</p>')+icsBox()+'</div>');
 }
+
+/* ===== reminders for the phone calendar (the app cannot wake itself when closed, so the phone's calendar does the reminding) ===== */
+function icsEsc(s){return String(s||'').replace(/\\/g,'\\\\').replace(/;/g,'\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');}
+function icsFold(l){let o='';while(l.length>72){o+=l.slice(0,72)+'\r\n ';l=l.slice(72);}return o+l;}
+const pad2=n=>String(n).padStart(2,'0');
+const icsDay=d=>d.getFullYear()+pad2(d.getMonth()+1)+pad2(d.getDate());
+async function icsExport(){
+  if(!showDetails())return;
+  const withAnn=!!($('#ics-ann')&&$('#ics-ann').checked),now=new Date(),y=now.getFullYear();
+  const st=now.getUTCFullYear()+pad2(now.getUTCMonth()+1)+pad2(now.getUTCDate())+'T'+pad2(now.getUTCHours())+pad2(now.getUTCMinutes())+pad2(now.getUTCSeconds())+'Z';
+  const ev=[];
+  const add=(uid,dt,title,desc)=>{
+    const m=dt.getMonth();let d=dt.getDate();if(m===1&&d===29)d=28;
+    const start=new Date(y,m,d-1),end=new Date(y,m,d);
+    ev.push(['BEGIN:VEVENT','UID:'+uid+'@family-tree','DTSTAMP:'+st,'DTSTART;VALUE=DATE:'+icsDay(start),'DTEND;VALUE=DATE:'+icsDay(end),'RRULE:FREQ=YEARLY','SUMMARY:'+icsEsc(title),'DESCRIPTION:'+icsEsc(desc),'TRANSP:TRANSPARENT','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc(title),'TRIGGER;RELATED=START:PT9H','END:VALARM','END:VEVENT']);
+  };
+  let nb=0,na=0;
+  Object.values(S.people).forEach(p=>{
+    if(isDead(p)||!p.dob)return;const d=parse(p.dob);if(!d)return;
+    add('birthday-'+p.id,d,'Tomorrow is '+dname(p)+'\u2019s birthday','Birthday: '+d.toLocaleDateString('en-GB',{day:'numeric',month:'long'}));nb++;
+  });
+  if(withAnn)Object.values(S.families).forEach(f=>{
+    const h=S.people[f.husband],w=S.people[f.wife];
+    if(!f.marriage||!h||!w||isDead(h)||isDead(w))return;const d=parse(f.marriage);if(!d)return;
+    add('anniversary-'+f.id,d,'Tomorrow is the wedding anniversary of '+callName(h)+' & '+callName(w),'Wedding anniversary: '+d.toLocaleDateString('en-GB',{day:'numeric',month:'long'}));na++;
+  });
+  if(!ev.length){await tell('No birthdays with a full date were found. Add dates of birth to people first.');return;}
+  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Family Tree//Reminders//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:Family birthdays'];
+  ev.forEach(e=>e.forEach(l=>lines.push(l)));lines.push('END:VCALENDAR');
+  const txt=lines.map(icsFold).join('\r\n')+'\r\n';
+  await deliver(new Blob([txt],{type:'text/calendar'}),slug()+'-birthday-reminders.ics','text/calendar');
+  toast(nb+' birthday'+(nb===1?'':'s')+(withAnn?' and '+na+' anniversar'+(na===1?'y':'ies'):'')+' saved. Open the file to add it to your calendar.',7000);
+}
+function icsBox(){
+  return '<div class="sec"><h4>Reminders when the app is closed</h4><p class="empty">A web page cannot wake your phone by itself. Instead, this saves a calendar file. Add it to your phone calendar, and the calendar itself reminds you the day before every birthday, every year, without opening this app.</p><label style="flex-direction:row;gap:8px;align-items:center"><input type="checkbox" id="ics-ann" style="width:auto"> Include wedding anniversaries</label><button class="btn primary" data-act="ics-export">Save birthday reminders to my calendar</button><p class="empty">After saving, open the file on your phone and choose Calendar. Your calendar will then hold these names and dates, and if it syncs with Google, Google will too. Check the first reminder, and change your calendar\u2019s notification time if it is not what you want. Adding new people later means saving the file again; delete the old reminders first so they are not doubled.</p></div>';
+}
+
+
+/* ===== biography as a PDF file (made inside the app, no internet needed) ===== */
+const HW=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+const HB=[278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
+const WIN={'\u2018':[0x91,222],'\u2019':[0x92,222],'\u201c':[0x93,333],'\u201d':[0x94,333],'\u2013':[0x96,556],'\u2014':[0x97,1000],'\u2026':[0x85,1000],'\u2022':[0x95,350]};
+function pdfClean(s){
+  let o='';
+  for(const ch of String(s).normalize('NFC')){
+    const c=ch.codePointAt(0);
+    if(c===9||c===160){o+=' ';continue;}
+    if((c>=32&&c<=126)||(c>=161&&c<=255)||WIN[ch]){o+=ch;continue;}
+    const b=ch.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+    o+=(b.length&&b.charCodeAt(0)>=32&&b.charCodeAt(0)<=126)?b:'?';
+  }
+  return o;
+}
+function pdfW(s,size,bold){
+  const T=bold?HB:HW;let w=0;
+  for(const ch of s){const c=ch.charCodeAt(0);w+=WIN[ch]?WIN[ch][1]:(c>=32&&c<=126?T[c-32]:556);}
+  return w*size/1000;
+}
+function pdfWrap(s,size,bold,max){
+  const out=[];let cur='';
+  s.split(' ').forEach(wd=>{
+    while(wd&&pdfW(wd,size,bold)>max){
+      let k=wd.length;while(k>1&&pdfW(wd.slice(0,k),size,bold)>max)k--;
+      if(cur){out.push(cur);cur='';}
+      out.push(wd.slice(0,k));wd=wd.slice(k);
+    }
+    const t=cur?cur+' '+wd:wd;
+    if(cur&&pdfW(t,size,bold)>max){out.push(cur);cur=wd;}else cur=t;
+  });
+  if(cur||!out.length)out.push(cur);
+  return out;
+}
+function pdfStr(s){
+  let o='(';
+  for(const ch of s){
+    const c=ch.charCodeAt(0);
+    if(ch==='('||ch===')'||ch==='\\')o+='\\'+ch;
+    else if(WIN[ch])o+='\\'+WIN[ch][0].toString(8).padStart(3,'0');
+    else if(c<32||c>126)o+='\\'+(c&255).toString(8).padStart(3,'0');
+    else o+=ch;
+  }
+  return o+')';
+}
+function pdfBuild(title,sub,foot,paras,img){
+  const W=595.28,H=841.89,M=62,max=W-2*M,pages=[];
+  let ops=[],y=H-M-6;
+  let iw=0,ih=0,ix=0,iy=0;
+  if(img){const s=Math.min(110/img.w,135/img.h);iw=img.w*s;ih=img.h*s;ix=W-M-iw;iy=H-M-ih+4;}
+  const tmax=img?max-iw-18:max;
+  const np=()=>{pages.push(ops);ops=[];y=H-M-6;};
+  const txt=(font,size,x,yy,s,gray)=>ops.push((gray!==undefined?gray+' g ':'0 g ')+'BT /'+font+' '+size+' Tf '+x.toFixed(2)+' '+yy.toFixed(2)+' Td '+pdfStr(s)+' Tj ET');
+  pdfWrap(pdfClean(title),22,true,tmax).forEach(l=>{txt('F2',22,M,y,l);y-=28;});
+  if(sub){pdfWrap(pdfClean(sub),11,false,tmax).forEach(l=>{txt('F3',11,M,y,l,0.4);y-=16;});}
+  if(img){ops.push('q '+iw.toFixed(2)+' 0 0 '+ih.toFixed(2)+' '+ix.toFixed(2)+' '+iy.toFixed(2)+' cm /Im1 Do Q');y=Math.min(y,iy-8);}
+  y-=4;ops.push('0.75 G 0.8 w '+M+' '+y.toFixed(2)+' m '+(W-M)+' '+y.toFixed(2)+' l S');y-=24;
+  paras.forEach(p=>{
+    const ls=pdfWrap(pdfClean(p),12,false,max);
+    ls.forEach((l,i)=>{if(y<M+30)np();txt('F1',12,M,y,l);y-=18;});
+    y-=8;
+  });
+  pages.push(ops);
+  const n=pages.length,objs=[];
+  objs[1]='<< /Type /Catalog /Pages 2 0 R >>';
+  objs[2]='<< /Type /Pages /Kids ['+pages.map((_,i)=>(6+i*2)+' 0 R').join(' ')+'] /Count '+n+' >>';
+  objs[3]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+  objs[4]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+  objs[5]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>';
+  pages.forEach((o,i)=>{
+    const f=pdfStr(pdfClean(foot)+(foot?'   ':'')+'Page '+(i+1)+' of '+n);
+    const body=o.join('\n')+'\n0.5 g BT /F1 9 Tf '+(M)+' 34 Td '+f+' Tj ET';
+    objs[6+i*2]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> '+(img?'/XObject << /Im1 '+(6+n*2)+' 0 R >> ':'')+'>> /Contents '+(7+i*2)+' 0 R >>';
+    objs[7+i*2]='<< /Length '+body.length+' >>\nstream\n'+body+'\nendstream';
+  });
+  if(img)objs[6+n*2]='<< /Type /XObject /Subtype /Image /Width '+img.w+' /Height '+img.h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+img.data.length+' >>\nstream\n'+img.data+'\nendstream';
+  let out='%PDF-1.4\n';const off=[];
+  for(let i=1;i<objs.length;i++){off[i]=out.length;out+=i+' 0 obj\n'+objs[i]+'\nendobj\n';}
+  const xr=out.length;
+  out+='xref\n0 '+objs.length+'\n0000000000 65535 f \n'+off.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+objs.length+' /Root 1 0 R >>\nstartxref\n'+xr+'\n%%EOF';
+  const u=new Uint8Array(out.length);for(let i=0;i<out.length;i++)u[i]=out.charCodeAt(i)&255;
+  return u;
+}
+function pdfPhoto(src){
+  return new Promise(res=>{
+    if(!src){res(null);return;}
+    const im=new Image();
+    im.onload=()=>{try{
+      const w=im.naturalWidth,h=im.naturalHeight;if(!w||!h){res(null);return;}
+      const k=Math.min(1,600/Math.max(w,h)),cw=Math.round(w*k),ch=Math.round(h*k),c=document.createElement('canvas');c.width=cw;c.height=ch;
+      const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cw,ch);g.drawImage(im,0,0,cw,ch);
+      const b=atob(c.toDataURL('image/jpeg',0.85).split(',')[1]);res({w:cw,h:ch,data:b});
+    }catch(e){res(null);}};
+    im.onerror=()=>res(null);im.src=src;
+  });
+}
+async function bioPdf(id){
+  const p=S.people[id];if(!p||!hasBio(p)){await tell('There is no biography to download yet.');return;}
+  const body=bioText(p).replace(/\r/g,'').split(/\n+/).map(x=>x.trim()).filter(Boolean);
+  const sub=bioKind(p.bioKind)+(p.bioBy?' \u00b7 answers by '+p.bioBy:'')+(p.bioAt?' \u00b7 '+new Date(p.bioAt).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}):'');
+  const ni=nameInfo(p),img=await pdfPhoto(p.photo);
+  const bytes=pdfBuild(dname(p),(ni.nee&&p.gender==='F'?'Nee '+ni.nee+' \u00b7 ':'')+sub,S.title||'',body,img);
+  const nm=(dname(p)||'biography').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'biography';
+  await deliver(new Blob([bytes],{type:'application/pdf'}),nm+'-'+(p.bioKind==='auto'?'autobiography':'biography')+'.pdf','application/pdf');
+  toast('PDF saved.',4000);
+}
+
 /* ---- how are we related ---- */
 function showRelated(a){
   VIEW=null;
@@ -760,7 +907,7 @@ function musicStop(){if(MUS){MUS.pause();try{URL.revokeObjectURL(MUS.src);}catch
 /*FEAT-END*/
 
 /* ===== update check (optional). The app never replaces itself; it only tells you a newer version exists ===== */
-const APP_VERSION='2026-12-08.2';
+const APP_VERSION='2026-12-19.2';
 let UPD=null;
 function updLink(){try{return localStorage.getItem('ft_upd_url')||'';}catch(e){return '';}}
 function updBase(u){u=String(u||'').trim();if(!/^https:\/\//i.test(u))return '';if(/\.html?$/i.test(u))u=u.replace(/[^\/]*$/,'');else if(!/\/$/.test(u))u+='/';return u;}
@@ -784,6 +931,132 @@ function updSection(){
   return '<div class="sec"><h4>App updates</h4><p class="empty">Version '+esc(APP_VERSION)+'. '+(UPD?'':'The app never changes by itself. It only tells you when a newer version is ready.')+'</p>'+
     (UPD?'<p><b>A newer version ('+esc(UPD.version)+') is available.</b>'+(UPD.notes?' '+esc(UPD.notes):'')+'</p><p class="empty">Before you update: save a backup file. Then open the new version and use "Restore from a backup file".</p><button class="btn primary" data-act="upd-open">Get the new version</button>':'')+
     '<label>Update link<input id="upd-link" autocomplete="off" inputmode="url" placeholder="https://yourname.github.io/family-tree/" value="'+esc(link)+'"></label><div class="row-btns"><button class="btn" data-act="upd-save">Save link and check</button>'+(link?'<button class="btn" data-act="upd-check">Check now</button>':'')+'</div></div>';
+}
+
+
+/* ===== merge another family file into this tree ===== */
+let HAS_PRE=false;
+const NKEY=n=>String(n||'').toLowerCase().replace(/[^a-z\s]/g,' ').split(/\s+/).filter(Boolean).sort().join(' ');
+const isBlank=v=>v==null||v===''||(Array.isArray(v)&&!v.length)||(typeof v==='object'&&!Array.isArray(v)&&!Object.keys(v).length);
+const jclone=x=>JSON.parse(JSON.stringify(x));
+function mergePhotos(m,tl,rep){
+  m.photos=m.photos||[];
+  const have=new Set(m.photos.map(p=>p&&(p.id||p.src)));
+  (tl||[]).forEach(p=>{if(p&&p.src&&!have.has(p.id||p.src)&&!m.photos.some(x=>x.src===p.src)){m.photos.push(jclone(p));rep.photos++;rep.touched.add(m.id);}});
+}
+function mergeFields(m,t,skip,rep){
+  Object.keys(t).forEach(k=>{
+    if(skip.indexOf(k)>=0)return;
+    const tv=t[k],mv=m[k];
+    if(isBlank(tv))return;
+    if(isBlank(mv)){m[k]=jclone(tv);rep.filled++;rep.touched.add(m.id);}
+    else if(k==='bq'&&typeof mv==='object'&&typeof tv==='object'){Object.keys(tv).forEach(q=>{if(isBlank(mv[q])&&!isBlank(tv[q])){mv[q]=jclone(tv[q]);rep.filled++;rep.touched.add(m.id);}});}
+    else if(typeof tv!=='object'&&String(mv)!==String(tv))rep.kept++;
+  });
+}
+function mergePlan(T){
+  const D={people:jclone(S.people),families:jclone(S.families),rootFamily:S.rootFamily};
+  const rep={already:0,newP:0,newF:0,filled:0,photos:0,kept:0,lost:0,detached:0,names:[],touched:new Set(),byName:0,noMatch:false};
+  const cnt={},tcnt={},byKey={};
+  Object.values(D.people).forEach(p=>{const k=NKEY(p.name)+'|'+p.gender;cnt[k]=(cnt[k]||0)+1;byKey[k]=p.id;});
+  Object.values(T.people).forEach(p=>{const k=NKEY(p.name)+'|'+p.gender;tcnt[k]=(tcnt[k]||0)+1;});
+  const idmap={},used=new Set(),addedP=new Set(),addedF=new Set(),fmap={};
+  const tpeople=Object.values(T.people);
+  tpeople.forEach(tp=>{if(D.people[tp.id]){idmap[tp.id]=tp.id;used.add(tp.id);}});
+  tpeople.forEach(tp=>{
+    if(idmap[tp.id])return;
+    const k=NKEY(tp.name)+'|'+tp.gender,mid=byKey[k];
+    if(mid&&cnt[k]===1&&tcnt[k]===1&&!used.has(mid)&&NKEY(tp.name)){idmap[tp.id]=mid;used.add(mid);rep.byName++;}
+  });
+  tpeople.forEach(tp=>{
+    if(idmap[tp.id]){
+      rep.already++;
+      const m=D.people[idmap[tp.id]];
+      mergeFields(m,tp,['id','families','parentFamily','photos'],rep);mergePhotos(m,tp.photos,rep);
+    }else{
+      const nid=D.people[tp.id]?uid():tp.id,np=jclone(tp);
+      np.id=nid;np.families=[];np.parentFamily=null;D.people[nid]=np;idmap[tp.id]=nid;addedP.add(nid);
+    }
+  });
+  const linkChild=(f,cid)=>{
+    const c=D.people[cid];if(!c||f.children.indexOf(cid)>=0)return;
+    if(c.parentFamily&&c.parentFamily!==f.id&&D.families[c.parentFamily]){rep.kept++;return;}
+    f.children.push(cid);c.parentFamily=f.id;
+  };
+  Object.values(T.families).forEach(tf=>{
+    const h=idmap[tf.husband],w=idmap[tf.wife];if(!h||!w)return;
+    let mf=D.families[tf.id]&&D.families[tf.id].husband===h&&D.families[tf.id].wife===w?D.families[tf.id]:Object.values(D.families).find(f=>f.husband===h&&f.wife===w);
+    if(mf){mergeFields(mf,tf,['id','husband','wife','children','photos'],rep);mergePhotos(mf,tf.photos,rep);}
+    else{
+      const nid=D.families[tf.id]?uid():tf.id;
+      mf=jclone(tf);mf.id=nid;mf.husband=h;mf.wife=w;mf.children=[];mf.photos=mf.photos||[];D.families[nid]=mf;addedF.add(nid);
+    }
+    fmap[tf.id]=mf.id;
+    [h,w].forEach(pid=>{const p=D.people[pid];if(p.families.indexOf(mf.id)<0)p.families.push(mf.id);});
+    (tf.children||[]).forEach(tc=>{const c=idmap[tc];if(c)linkChild(mf,c);});
+  });
+  if(!D.rootFamily&&T.rootFamily&&fmap[T.rootFamily])D.rootFamily=fmap[T.rootFamily];
+  /* keep only what is joined to the tree */
+  const seenF=new Set(),seenP=new Set();
+  (function walk(){
+    const q=D.rootFamily&&D.families[D.rootFamily]?[D.rootFamily]:[];
+    while(q.length){
+      const fid=q.pop();if(seenF.has(fid))continue;seenF.add(fid);
+      const f=D.families[fid];if(!f)continue;
+      [f.husband,f.wife].concat(f.children||[]).forEach(pid=>{
+        const p=D.people[pid];if(!p||seenP.has(pid))return;seenP.add(pid);
+        (p.families||[]).forEach(x=>{if(!seenF.has(x))q.push(x);});
+        if(p.parentFamily&&!seenF.has(p.parentFamily))q.push(p.parentFamily);
+      });
+    }
+  })();
+  addedP.forEach(pid=>{if(!seenP.has(pid)){delete D.people[pid];rep.detached++;addedP.delete(pid);}});
+  addedF.forEach(fid=>{if(!seenF.has(fid)){delete D.families[fid];addedF.delete(fid);}});
+  Object.values(D.people).forEach(p=>{p.families=(p.families||[]).filter(x=>D.families[x]);if(p.parentFamily&&!D.families[p.parentFamily])p.parentFamily=null;});
+  Object.values(D.families).forEach(f=>{f.children=(f.children||[]).filter(x=>D.people[x]);});
+  rep.newP=addedP.size;rep.newF=addedF.size;
+  rep.names=Array.from(addedP).map(id=>D.people[id].name);
+  rep.noMatch=rep.already===0;
+  rep.changed=rep.newP+rep.newF+rep.filled+rep.photos;
+  return {draft:D,rep:rep};
+}
+async function mergeFile(f){
+  let o=null;
+  try{
+    let txt=await f.text();
+    if(/\.html?$/i.test(f.name)||/^\s*</.test(txt)){const m=txt.match(/<script id="seed" type="application\/json">([\s\S]*?)<\/script>/);if(!m)throw 0;txt=m[1];}
+    o=JSON.parse(txt);
+  }catch(x){await tell('That file is not a family tree backup or heirloom.');return;}
+  if(!o||typeof o!=='object'||!o.people||!o.families||!('rootFamily' in o)){await tell('That file is not a family tree backup or heirloom.');return;}
+  if((+o.dv||0)<=DATAV)migrateData(o);
+  const T=normalize(o),locked=!!T.enc;
+  const plan=mergePlan(T),r=plan.rep;
+  if(r.noMatch||!r.changed){
+    await tell(r.noMatch?'Nobody in that file could be matched with anyone in your tree, so there is nothing to join. If it is a different family, keep it separate.':'Nothing new to add. Your tree already has everything in that file.');return;
+  }
+  const li=[];
+  if(r.newP)li.push('<b>'+r.newP+'</b> new '+(r.newP===1?'person':'people')+' will be added'+(r.newF?' (with '+r.newF+' '+(r.newF===1?'family':'families')+')':''));
+  else if(r.newF)li.push('<b>'+r.newF+'</b> new '+(r.newF===1?'family':'families')+' will be added');
+  if(r.touched.size)li.push('Missing details or photos will be filled in for <b>'+r.touched.size+'</b> '+(r.touched.size===1?'person':'people')+(r.photos?' ('+r.photos+' '+(r.photos===1?'photo':'photos')+' added)':''));
+  li.push(r.already+' '+(r.already===1?'person is':'people are')+' in both files and stay as you have them'+(r.byName?' ('+r.byName+' matched by name)':''));
+  if(r.kept)li.push(r.kept+' difference'+(r.kept===1?'':'s')+' found. Your version is kept');
+  if(r.detached)li.push(r.detached+' '+(r.detached===1?'person':'people')+' in the file could not be joined to your tree and will not be added');
+  const sample=r.names.slice(0,12).map(n=>'<li>'+esc(n)+'</li>').join('')+(r.names.length>12?'<li>and '+(r.names.length-12)+' more</li>':'');
+  const ok=await new Promise(res=>dialog('<p><b>Merge the other file into your tree?</b></p><ul class="mrg">'+li.map(x=>'<li>'+x+'</li>').join('')+'</ul>'+(sample?'<p class="empty">New people:</p><ul class="mrg">'+sample+'</ul>':'')+(locked?'<p class="empty">That file has locked details, so only names, family links and unlocked details can be merged.</p>':'')+(r.byName?'<p class="empty">Some people were matched by name because the two files started separately. Check the result for the same person appearing twice.</p>':'')+'<p class="empty">Nobody you already have is removed or changed. You can undo the merge from the Menu.</p><div class="actions"><button class="btn" data-d="0">Cancel</button><button class="btn primary" data-d="1">Merge</button></div>',v=>{res(v==='1');}));
+  if(!ok)return;
+  try{await dbSet(KEY+':premerge',{t:Date.now(),data:jclone(toStore())});HAS_PRE=true;}catch(e){HAS_PRE=false;if(!await askConfirm('The app could not keep a copy to undo with. Merge anyway? Save a backup file first if you are unsure.','Merge anyway'))return;}
+  S.people=plan.draft.people;S.families=plan.draft.families;S.rootFamily=plan.draft.rootFamily;S.savedAt=Date.now();
+  save();render();updateNote();
+  toast('Merged. '+(r.newP?r.newP+' '+(r.newP===1?'person':'people')+' added.':'Missing details were filled in.'),6000);
+  if(modalOpen&&VIEW===null)showMenu();
+}
+async function mergeUndo(){
+  let pm=null;try{pm=await dbGet(KEY+':premerge');}catch(e){}
+  if(!pm||!pm.data){HAS_PRE=false;await tell('There is no merge to undo.');return;}
+  if(!await askConfirm('Go back to how your tree was just before the last merge? Anything you changed since then will be lost.','Undo the merge'))return;
+  await applyRestore(pm.data,true);
+  try{await dbSet(KEY+':premerge',null);}catch(e){}HAS_PRE=false;
+  if(modalOpen&&VIEW===null)showMenu();
 }
 
 /* ===== all-families slideshow (password protected) ===== */
@@ -1236,7 +1509,7 @@ function showBioRead(id){
   setModal(modalHead('Biography')+'<div class="sb"><div class="bhd">'+avatar(p,'lg')+'<div><h3>'+esc(p.name)+'</h3><p>'+(has?esc(bioKind(p.bioKind))+(p.bioBy?' \u00b7 answers by '+esc(p.bioBy):''):'')+'</p></div></div>'+
     (has?'<div class="bio-box"><div class="bio-text">'+esc(bioText(p))+'</div></div><p class="empty">'+(composed?'This story was written by the app from the answers given. To change it, change the answers.':'This story was typed in by hand.')+(p.bioAt?' Last updated '+esc(new Date(p.bioAt).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}))+'.':'')+'</p>':
       '<div class="bio-box"><p class="bio-na">Not Available</p><p class="empty">No biography has been written for '+esc(callName(p))+' yet.</p></div>')+
-    '<div class="row-btns"><button class="btn" data-act="bios">All biographies</button><button class="btn" data-act="bio-p" data-id="'+id+'">Open profile</button>'+(EDIT?'<button class="btn gold" data-act="bio-edit-p" data-id="'+id+'">'+(bqAnswered(p)?'Change the answers':'Answer the questions')+'</button><button class="btn gold" data-act="bio-write" data-id="'+id+'">'+(has?'Write or edit it myself':'Write it myself')+'</button>'+(p.bioHand&&bqAnswered(p)?'<button class="btn" data-act="bio-use-answers" data-id="'+id+'">Use the story from the answers</button>':'')+(composed?'<button class="btn" data-act="bio-switch" data-id="'+id+'">Tell it as '+(p.bioKind==='auto'?'a biography':'an autobiography')+'</button>':''):'')+'</div></div>');
+    '<div class="row-btns"><button class="btn" data-act="bios">All biographies</button><button class="btn" data-act="bio-p" data-id="'+id+'">Open profile</button>'+(has?'<button class="btn primary" data-act="bio-pdf" data-id="'+id+'">Download as PDF</button>':'')+(EDIT?'<button class="btn gold" data-act="bio-edit-p" data-id="'+id+'">'+(bqAnswered(p)?'Change the answers':'Answer the questions')+'</button><button class="btn gold" data-act="bio-write" data-id="'+id+'">'+(has?'Write or edit it myself':'Write it myself')+'</button>'+(p.bioHand&&bqAnswered(p)?'<button class="btn" data-act="bio-use-answers" data-id="'+id+'">Use the story from the answers</button>':'')+(composed?'<button class="btn" data-act="bio-switch" data-id="'+id+'">Tell it as '+(p.bioKind==='auto'?'a biography':'an autobiography')+'</button>':''):'')+'</div></div>');
 }
 /* the questions */
 const BQ_STEPS=[
@@ -1762,6 +2035,145 @@ async function removePerson(id){
   delete S.people[id];save();render();closeModal();
 }
 
+
+/* ===== Online safe copy: optional, encrypted on this device, add-only on the server ===== */
+const VAULT={keys:null,id:'',lastHash:'',lastPush:0,busy:false,timer:0};
+const VRULES='{\n  "rules": {\n    ".read": false,\n    ".write": false,\n    "vaults": {\n      "$v": {\n        ".read": "$v.matches(/^[0-9a-f]{32}$/)",\n        "meta": {\n          ".write": "!data.exists() && $v.matches(/^[0-9a-f]{32}$/)",\n          ".validate": "newData.isString() && newData.val().length < 100"\n        },\n        "ver": {\n          "$n": {\n            ".write": "!data.exists() && $v.matches(/^[0-9a-f]{32}$/) && $n.matches(/^[0-9]{13}$/)",\n            ".validate": "newData.isString() && newData.val().length < 8000000"\n          }\n        }\n      }\n    }\n  }\n}';
+function vaultUrl(){try{return localStorage.getItem('ft_vault_url')||'';}catch(e){return '';}}
+function vaultBase(u){u=String(u||'').trim().replace(/\/+$/,'');return /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.(firebasedatabase\.app|firebaseio\.com)$/i.test(u)||/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(u)?u:'';}
+const hexs=u=>Array.from(u).map(b=>b.toString(16).padStart(2,'0')).join('');
+function hash53(s){let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677);}a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return (4294967296*(2097151&b)+(a>>>0)).toString(36)+s.length;}
+const vaultReady=()=>!!showDetails()&&(!S.enc||(!!DKMEM&&PRIV));
+function vaultSnapshot(){
+  const o={v:1,title:S.title||'',rootFamily:S.rootFamily,dv:Math.max(DATAV,+S.dv||0),people:{},families:{}};
+  Object.keys(S.people).forEach(id=>{const q=Object.assign({},S.people[id]);delete q.photo;delete q.photos;delete q.music;o.people[id]=q;});
+  Object.keys(S.families).forEach(id=>{const q=Object.assign({},S.families[id]);delete q.photos;delete q.music;o.families[id]=q;});
+  return o;
+}
+function askPass(msg,twice){return new Promise(res=>dialog('<p>'+esc(msg)+'</p><label>Passphrase<input id="vp1" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label>'+(twice?'<label>Type it again<input id="vp2" type="password" autocomplete="off"></label>':'')+'<p class="empty" id="vp-err"></p><div class="actions"><button class="btn" data-d="0">Cancel</button><button class="btn primary" data-d="1">Continue</button></div>',v=>{
+  if(v!=='1'){res(null);return;}
+  const a=$('#vp1').value,e=$('#vp-err');
+  if(a.length<12){e.textContent='Use at least 12 characters. Several random words joined together works well.';return false;}
+  if(twice&&a!==$('#vp2').value){e.textContent='The two do not match.';return false;}
+  res(a);
+}));}
+async function vreq(base,path,opt){const r=await fetch(base+'/vaults/'+path,opt);if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}
+async function vaultUnlock(){
+  const base=vaultBase(vaultUrl());
+  if(!base){await tell('Save your database address first.');return;}
+  const pass=await askPass('Enter the passphrase for your online copy. If this is your first time, choose a new one and write it down somewhere safe. Nobody can recover it for you.',false);
+  if(!pass)return;
+  toast('Checking…',20000);
+  try{
+    const id=hexs(await pbkdf2(utf8e(pass),utf8e('family-tree-vault-id-v1'),ENC_IT,16));
+    let meta=await vreq(base,id+'/meta.json',{cache:'no-store'});
+    if(!meta){
+      $('#toast').classList.remove('show');
+      if(!await askConfirm('No online copy exists for this passphrase. If this is your first time, a new private copy will be created. If you meant to open an existing one, the passphrase is wrong.','Create new copy'))return;
+      const again=await askPass('Type the passphrase once more to confirm it.',false);
+      if(again!==pass){if(again!==null)await tell('That did not match. Nothing was created.');return;}
+      toast('Creating…',20000);
+      const salt=b64(rnd(16));
+      const r=await fetch(base+'/vaults/'+id+'/meta.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(salt)});
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      meta=salt;
+    }
+    VAULT.keys=await deriveKeys(pass,b64d(meta),ENC_IT);VAULT.id=id;
+    let st=null;try{st=await dbGet(KEY+':vault');}catch(e){}
+    VAULT.lastHash=st&&st.h||'';VAULT.lastPush=st&&st.t||0;
+    toast('Online copy unlocked for this session.',4000);
+    await vaultPush(true);
+  }catch(e){toast(vaultErr(e),9000);}
+  if(modalOpen&&VIEW===null)showMenu();
+}
+function vaultErr(e){const m=String(e&&e.message||e);
+  if(/TOOBIG/.test(m))return 'The tree is too big to copy online.';
+  if(/HTTP 401|HTTP 403|Permission/.test(m))return 'The server refused. Check that the rules were published exactly as shown in the setup steps.';
+  if(/HTTP 404/.test(m))return 'That address was not found. Check the database address.';
+  if(e instanceof TypeError||/Failed to fetch|NetworkError|Load failed/i.test(m))return 'No internet connection, or the address is wrong. Nothing was lost.';
+  return 'The online copy did not finish: '+m;}
+async function vaultPush(manual){
+  if(!VAULT.keys||VAULT.busy)return;
+  const base=vaultBase(vaultUrl());if(!base)return;
+  if(!vaultReady()){if(manual)await tell('Unlock the Edit section first, so that your protected details are included in the copy.');return;}
+  const txt=JSON.stringify(vaultSnapshot()),h=hash53(txt);
+  if(h===VAULT.lastHash){if(manual)toast('Your online copy is already up to date.',4000);return;}
+  VAULT.busy=true;
+  try{
+    const blob=b64(seal(VAULT.keys,utf8e(txt)));
+    if(blob.length>7900000)throw new Error('TOOBIG');
+    let key=Date.now(),ok=false;
+    for(let i=0;i<3&&!ok;i++,key++){
+      const r=await fetch(base+'/vaults/'+VAULT.id+'/ver/'+String(key).padStart(13,'0')+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(blob)});
+      if(r.ok)ok=true;else if(r.status!==401&&r.status!==403)throw new Error('HTTP '+r.status);
+    }
+    if(!ok)throw new Error('HTTP 403');
+    VAULT.lastHash=h;VAULT.lastPush=Date.now();
+    try{await dbSet(KEY+':vault',{t:VAULT.lastPush,h:h});}catch(e){}
+    if(manual)toast('A private, encrypted copy was saved online.',5000);
+  }catch(e){if(manual)toast(vaultErr(e),9000);}
+  finally{VAULT.busy=false;}
+}
+function vaultAuto(){
+  if(!VAULT.keys||VAULT.busy||!vaultBase(vaultUrl()))return;
+  clearTimeout(VAULT.timer);
+  const wait=Math.max(5000,VAULT.lastPush+3600000-Date.now());
+  VAULT.timer=setTimeout(()=>{vaultPush(false);},wait);
+}
+async function vaultHistory(){
+  if(!VAULT.keys){await tell('Unlock the online copy first.');return;}
+  const base=vaultBase(vaultUrl());
+  toast('Looking for saved copies…',15000);
+  let keys=[];
+  try{const o=await vreq(base,VAULT.id+'/ver.json?shallow=true',{cache:'no-store'});keys=Object.keys(o||{}).sort().reverse();}
+  catch(e){toast(vaultErr(e),9000);return;}
+  $('#toast').classList.remove('show');
+  if(!keys.length){await tell('There are no saved copies yet. Tap "Save a copy now".');return;}
+  const rows=keys.slice(0,40).map(k=>'<button class="btn" data-d="r'+k+'" style="width:100%;text-align:left;margin:3px 0">'+esc(new Date(+k).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}))+'</button>').join('');
+  dialog('<p><b>Saved copies</b></p><p class="empty">Choose one to go back to how the tree was then. Photos and music stay as they are now. You can undo a restore.</p><div style="max-height:50vh;overflow:auto">'+rows+'</div><div class="actions"><button class="btn" data-d="0">Close</button></div>',v=>{if(v[0]==='r')setTimeout(()=>vaultRestore(v.slice(1)),60);});
+}
+async function vaultRestore(key){
+  const base=vaultBase(vaultUrl());let T=null;
+  try{
+    toast('Opening that copy…',15000);
+    const blob=await vreq(base,VAULT.id+'/ver/'+key+'.json',{cache:'no-store'});
+    const plain=blob&&unseal(VAULT.keys,b64d(blob));
+    if(!plain){$('#toast').classList.remove('show');await tell('That copy could not be opened. It may be damaged, or not made with your passphrase.');return;}
+    T=JSON.parse(utf8d(plain));if(!T||!T.people||!T.families)throw 0;
+  }catch(e){toast(vaultErr(e),9000);return;}
+  $('#toast').classList.remove('show');
+  if((+T.dv||0)>DATAV){await tell('That copy was made by a newer version of the app. Update the app first.');return;}
+  if(!vaultReady()){await tell('Unlock the Edit section first.');return;}
+  const nP=Object.keys(T.people).length,gone=Object.keys(S.people).filter(id=>!T.people[id]).length,added=nP-Object.keys(S.people).filter(id=>T.people[id]).length;
+  if(!await askConfirm('Go back to the copy from '+new Date(+key).toLocaleString('en-GB',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'})+'? It has '+nP+' people. '+(gone?gone+' added since then will be removed. ':'')+(added?added+' removed since then will come back. ':'')+'You can undo this afterwards.','Go back to it'))return;
+  try{await dbSet(KEY+':premerge',{t:Date.now(),data:jclone(toStore())});HAS_PRE=true;}catch(e){HAS_PRE=false;if(!await askConfirm('The app could not keep a copy to undo with. Continue anyway?','Continue'))return;}
+  const pp=S.people,pf=S.families,np={},nf={};
+  Object.keys(T.people).forEach(id=>{const q=T.people[id],l=pp[id];if(l){if(l.photo!==undefined)q.photo=l.photo;if(l.photos)q.photos=l.photos;if(l.music)q.music=l.music;}np[id]=q;});
+  Object.keys(T.families).forEach(id=>{const q=T.families[id],l=pf[id];if(l){if(l.photos)q.photos=l.photos;if(l.music)q.music=l.music;}nf[id]=q;});
+  S.del=S.del||{};
+  Object.keys(pp).concat(Object.keys(pf)).forEach(id=>{if(!np[id]&&!nf[id])S.del[id]=Date.now();});
+  S.people=np;S.families=nf;S.rootFamily=T.rootFamily||null;if(T.title!==undefined)S.title=T.title;
+  S.savedAt=Date.now();firstRender=true;save();render();updateNote();
+  toast('Restored. Use "Undo the last merge" in the Edit section if you change your mind.',7000);
+  if(modalOpen&&VIEW===null)showMenu();
+}
+function vaultSteps(){
+  dialog('<p><b>Set up your online copy (free, about 5 minutes)</b></p><ol class="mrg" style="padding-left:18px"><li>Go to console.firebase.google.com and sign in with a Google account. Turn on 2-step verification for that account.</li><li>Tap Add project. Any name. You can turn Analytics off.</li><li>Open Build, then Realtime Database, then Create database. Pick any location and choose "locked mode".</li><li>Open the Rules tab. Delete everything there, paste the rules below, and tap Publish.</li><li>Open the Data tab. Copy the address at the top (it starts with https:// and ends with firebaseio.com or firebasedatabase.app). Paste it into the Menu here.</li></ol><textarea readonly id="vrules" rows="9" style="width:100%;font:12px monospace">'+esc(VRULES)+'</textarea><p class="empty">These rules mean nobody can erase or change a saved copy, and nobody can list or read anything without the long secret code made from your passphrase. Even then they only get scrambled text.</p><div class="actions"><button class="btn" data-d="copy">Copy the rules</button><button class="btn primary" data-d="1">Done</button></div>',v=>{
+    if(v==='copy'){const ta=$('#vrules');try{navigator.clipboard.writeText(VRULES);}catch(e){ta.select();try{document.execCommand('copy');}catch(x){}}toast('Rules copied.',2500);return false;}
+  });
+}
+function vaultSection(){
+  const u=vaultUrl(),on=!!VAULT.keys;
+  let h='<div class="sec"><h4>Online safe copy (optional)</h4><p class="empty">Keeps scrambled copies of your tree online, so you can recover it if this phone is lost. It is turned off until you set it up. Names, dates and biographies are locked with your passphrase on this device before they leave it, so the server only ever holds unreadable text. Photos are not sent.</p>';
+  if(!u)h+='<button class="btn" data-act="vault-steps">Show the setup steps</button>';
+  h+='<label>Database address<input id="vault-url" autocomplete="off" inputmode="url" placeholder="https://yourproject-default-rtdb.firebaseio.com" value="'+esc(u)+'"></label><div class="row-btns"><button class="btn" data-act="vault-save-url">Save address</button>'+(u?'<button class="btn" data-act="vault-steps">Setup steps</button>':'')+'</div>';
+  if(u&&vaultBase(u)){
+    h+=on?'<p class="empty">Unlocked for this session. While it is unlocked, changes are copied online automatically, at most once an hour. Copies cannot be erased or changed from the app.</p><div class="row-btns"><button class="btn primary" data-act="vault-now">Save a copy now</button><button class="btn" data-act="vault-history">Saved copies and restore</button><button class="btn" data-act="vault-lock">Lock online copy</button></div>'
+      :'<button class="btn primary" data-act="vault-unlock">Unlock online copy</button>';
+  }
+  return h+'</div>';
+}
+
 /* ---------- online sharing (Firebase Realtime Database over plain web requests) ---------- */
 const cloudConfigured=()=>!!(CLOUD.apiKey&&CLOUD.databaseURL);
 const cloudOn=()=>!!(cloudConfigured()&&S&&S.cloud);
@@ -2163,7 +2575,7 @@ function accessSection(){
     h+='<p class="empty">'+(EDIT?'Details are visible because editing is unlocked.':'Details are visible.')+'</p>';
     if(VIEWD&&!EDIT)h+='<button class="btn" data-act="hide-details">Hide details</button>';
     h+='<h4>Family tools</h4><button class="btn" data-act="find">Find a person</button><button class="btn" data-act="events">Birthdays and anniversaries</button><button class="btn" data-act="related">How are we related?</button><button class="btn" data-act="bios">Family biographies</button><button class="btn" data-act="print-tree">Print or save the whole tree as PDF</button>';
-    h+='<h4>Backup</h4><button class="btn" data-act="restore">Restore from a backup file</button>';
+    h+='<h4>Backup</h4><button class="btn" data-act="restore">Restore from a backup file</button><p class="empty">Restore replaces your whole tree with the file.</p>'+(HAS_PRE?'<button class="btn" data-act="merge-undo">Undo the last restore</button>':'');
     h+=lookHTML();
   }
   return h+'</div></details>';
@@ -2187,15 +2599,15 @@ function editSection(){
 function showMenu(){
   VIEW=null;
   setModal('<div class="sh"><h2>Menu</h2><button class="x" data-close aria-label="Close">&#10005;</button></div><div class="sb">'+
-    '<div class="sec"><h4>Family slideshow</h4><p class="empty">Plays the photos of every family one after another. It shows the parents\u2019 names first, then their pictures, then the next parents, and starts again at the end. A password is needed.</p><button class="btn primary" data-act="ss-all">Play all slideshows</button>'+genMusicRow()+'</div>'+updSection()+(S.cloud?'':accessSection())+editSection()+
+    '<div class="sec"><h4>Family slideshow</h4><p class="empty">Plays the photos of every family one after another. It shows the parents\u2019 names first, then their pictures, then the next parents, and starts again at the end. A password is needed.</p><button class="btn primary" data-act="ss-all">Play all slideshows</button>'+genMusicRow()+'</div>'+updSection()+vaultSection()+(S.cloud?'':accessSection())+editSection()+
     (cloudConfigured()?'<div class="sec"><h4>Online sharing</h4>'+cloudMenu()+'</div>':'')+famMenu()+'</div>');
 }
-async function applyRestore(o){
+async function applyRestore(o,silent){
   try{
     if(!o||typeof o!=='object'||!o.people||!o.families||!('rootFamily' in o))throw 0;
     if((+o.dv||0)>DATAV&&!await askConfirm('This backup was made with a newer version of the app. Newer features may not show here, but nothing is lost. Restore anyway?','Restore anyway'))return;
     if((+o.dv||0)<=DATAV)migrateData(o);
-    if(S.rootFamily&&!await askConfirm('Replace the current tree with this backup?','Replace'))return;
+    if(!silent&&S.rootFamily&&!await askConfirm('Replace the current tree with this backup?','Replace'))return;
     const wasEdit=EDIT,wasView=VIEWD,oldDK=DKMEM,oldPW=PWMEM,hadMenu=modalOpen&&VIEW===null;
     const oldIds=Object.keys(S.people).concat(Object.keys(S.families)),keep={id:S.id,cloud:S.cloud,del:S.del};
     S=normalize(o);
@@ -2215,6 +2627,7 @@ async function applyRestore(o){
     toast(EDIT||VIEWD||!(wasEdit||wasView)?'Backup restored.':'Backup restored. It uses different passwords, so enter the password again.',5000);
   }catch(x){tell('That file is not a family tree backup.');}
 }
+$('#merge').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;await mergeFile(f);});
 $('#restore').addEventListener('change',e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   const fr=new FileReader();
@@ -2233,9 +2646,19 @@ document.addEventListener('click',async e=>{
   if(act){
     const a=act.dataset.act,id=act.dataset.id;
     if(['edit-p','add-spouse','rm-p','add-child','edit-f','rename','bios-edit','bio-edit-p','bio-switch','bio-write','bio-use-answers'].includes(a)&&!await requireEdit())return;
-    if(['find','events','related','related-p','print-tree','print-p','theme','bg','blood-t','bios','bio-read','bio-p','arrows-t','look-reset','xb-reset'].includes(a)&&!showDetails()){await tell('Enter the details password first. Open Menu, then Access details.');return;}
+    if(['find','events','related','related-p','print-tree','print-p','theme','bg','blood-t','bios','bio-read','bio-p','bio-pdf','arrows-t','look-reset','xb-reset'].includes(a)&&!showDetails()){await tell('Enter the details password first. Open Menu, then Access details.');return;}
     if(['backup','heirloom'].includes(a)&&!EDIT){await tell('Unlock editing first. Open Menu, then the Edit section.');return;}
     if(a==='ss-all'){startAllSlides();return;}
+    if(a==='ics-export'){await icsExport();return;}
+    if(a==='vault-steps'){vaultSteps();return;}
+    if(a.startsWith('vault-')){
+      if(!await requireEdit())return;
+      if(a==='vault-save-url'){const el=$('#vault-url'),u=el?el.value.trim():'';if(u&&!vaultBase(u)){await tell('That does not look right. It should start with https:// and end with firebaseio.com or firebasedatabase.app.');return;}try{if(u)localStorage.setItem('ft_vault_url',u);else localStorage.removeItem('ft_vault_url');}catch(x){}VAULT.keys=null;toast(u?'Address saved.':'Address removed.',3000);showMenu();return;}
+      if(a==='vault-unlock'){await vaultUnlock();return;}
+      if(a==='vault-now'){await vaultPush(true);return;}
+      if(a==='vault-history'){await vaultHistory();return;}
+      if(a==='vault-lock'){VAULT.keys=null;clearTimeout(VAULT.timer);toast('Online copy locked.',3000);showMenu();return;}
+    }
     if(a==='upd-save'){const el=$('#upd-link'),u=el?el.value.trim():'';if(u&&!updBase(u)){await tell('The link must start with https://');return;}try{if(u)localStorage.setItem('ft_upd_url',u);else localStorage.removeItem('ft_upd_url');}catch(x){}UPD=null;await checkUpdate(true);return;}
     if(a==='upd-check'){await checkUpdate(true);return;}
     if(a==='upd-open'){if(UPD)window.open(UPD.url,'_blank','noopener');return;}
@@ -2277,6 +2700,8 @@ document.addEventListener('click',async e=>{
     else if(a==='fam-enter'){await enterFamilyCode();showMenu();}
     else if(a==='fam-leave'){if(await askConfirm('Leave family access on this phone? The full details will be removed from this phone.','Leave')){leaveFamily();showMenu();}}
     else if(a==='sync'){const inM=!!act.closest('#modal');await syncNow(true);if(inM)showMenu();}
+    else if(a==='merge'){if(!S.rootFamily){await tell('There is no tree here yet. Use Restore instead.');return;}if(!await requireEdit())return;$('#merge').click();}
+    else if(a==='merge-undo'){if(!await requireEdit())return;await mergeUndo();}
     else if(a==='restore'){if(S.rootFamily&&!await requireEdit())return;$('#restore').click();}
     else if(a==='edit-p')editPerson(id);
     else if(a==='add-spouse')addSpouse(id);
@@ -2320,6 +2745,7 @@ document.addEventListener('click',async e=>{
     else if(a==='bios-edit')showBioPick();
     else if(a==='bio-read')showBioRead(id);
     else if(a==='bio-p')showPerson(id);
+    else if(a==='bio-pdf')await bioPdf(id);
     else if(a==='bio-edit-p')showBioForm(id);
     else if(a==='bio-write')showBioWrite(id);
     else if(a==='bio-use-answers'){const q=S.people[id];if(q&&EDIT){q.bioHand=false;save();showBioRead(id);}}
@@ -2433,6 +2859,7 @@ $('#theme').addEventListener('click',toggleTheme);
   if(!pick&&tp){S.id=tp;S.cloud=true;}
   try{const sy=await dbGet(KEY+':sync');if(sy)SY=Object.assign({ru:{},rd:{},pu:{},rmu:0,last:0,rt:'',fk:'',acc:false},sy);}catch(e){}
   snapInit();
+  try{const pm=await dbGet(KEY+':premerge');HAS_PRE=!!(pm&&pm.data);}catch(e){}
   try{const lt=+localStorage.getItem('ft_upd_t')||0;if(updLink()&&Date.now()-lt>12*3600e3)setTimeout(()=>checkUpdate(false),4000);}catch(e){}
   try{if('serviceWorker' in navigator&&/^https:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});}catch(e){}
   try{const th=await dbGet(KEY+':theme');if(th==='dark'||th==='light')THEME=th;else if(S.ui&&S.ui.theme==='dark')THEME='dark';}catch(e){if(S.ui&&S.ui.theme==='dark')THEME='dark';}

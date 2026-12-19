@@ -813,7 +813,7 @@ function pdfPhoto(src){
 }
 async function bioPdf(id){
   const p=S.people[id];if(!p||!hasBio(p)){await tell('There is no biography to download yet.');return;}
-  const body=bioText(p).replace(/\r/g,'').split(/\n+/).map(x=>x.trim()).filter(Boolean);
+  const body=polishBio(bioText(p)).replace(/\r/g,'').split(/\n+/).map(x=>x.trim()).filter(Boolean);
   const sub=bioKind(p.bioKind)+(p.bioBy?' \u00b7 answers by '+p.bioBy:'')+(p.bioAt?' \u00b7 '+new Date(p.bioAt).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}):'');
   const ni=nameInfo(p),img=await pdfPhoto(p.photo);
   const bytes=pdfBuild(dname(p),(ni.nee&&p.gender==='F'?'Nee '+ni.nee+' \u00b7 ':'')+sub,S.title||'',body,img);
@@ -907,7 +907,7 @@ function musicStop(){if(MUS){MUS.pause();try{URL.revokeObjectURL(MUS.src);}catch
 /*FEAT-END*/
 
 /* ===== update check (optional). The app never replaces itself; it only tells you a newer version exists ===== */
-const APP_VERSION='2026-12-19.2';
+const APP_VERSION='2026-12-19.3';
 let UPD=null;
 function updLink(){try{return localStorage.getItem('ft_upd_url')||'';}catch(e){return '';}}
 function updBase(u){u=String(u||'').trim();if(!/^https:\/\//i.test(u))return '';if(/\.html?$/i.test(u))u=u.replace(/[^\/]*$/,'');else if(!/\/$/.test(u))u+='/';return u;}
@@ -1209,7 +1209,7 @@ function idleCheck(){
 }
 setInterval(idleCheck,10000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')idleCheck();});
-document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.classList&&d.classList.contains('acc')){if(d.dataset.k==='acc')ACC_OPEN=d.open;else EDIT_OPEN=d.open;}},true);
+document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.classList&&d.classList.contains('acc')){if(d.dataset.k==='acc')ACC_OPEN=d.open;else if(d.dataset.k==='setup')SETUP_OPEN=d.open;else EDIT_OPEN=d.open;}},true);
 document.addEventListener('change',e=>{const t=e.target;if(t&&t.id==='idle-sel'){if(!EDIT)return;const m=+t.value||5;setUI('idle',m);idleReset();toast('Auto-lock set to '+m+(m===1?' minute':' minutes')+'.',3000);}});
 const NOSLEEP='data:video/webm;base64,GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAInEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHYTbuMU6uEElTDZ1OsggEeTbuMU6uEHFO7a1OsggIR7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsirXsYMPQkBNgI1MYXZmNjAuMTYuMTAwV0GNTGF2ZjYwLjE2LjEwMESJiECPQAAAAAAAFlSua8GuAQAAAAAAADjXgQFzxYgQr5P8tpTcs5yBACK1nIN1bmSIgQCGhVZfVlA4g4EBI+ODhA7msoDgibCBELqBEJqBAhJUw2f8c3OgY8CAZ8iaRaOHRU5DT0RFUkSHjUxhdmY2MC4xNi4xMDBzc9ZjwItjxYgQr5P8tpTcs2fIoUWjh0VOQ09ERVJEh5RMYXZjNjAuMzEuMTAyIGxpYnZweGfIoUWjiERVUkFUSU9ORIeTMDA6MDA6MDEuMDAwMDAwMDAwAB9DtnXt54EAo6OBAACAEAIAnQEqEAAQAABHCIWFiIWEiAICAAwNYAD+/6tQgKOVgQD6ALEBAAEQEAAYABhYL/QACAAAo5WBAfQAsQEAARAQABgAGFgv9AAIAACjlYEC7gCxAQABEBAAGAAYWC/0AAgAABxTu2uRu4+zgQC3iveBAfGCAZ/wgQM=';
 const SLEEPS=[0,15,30,60,120];
@@ -1299,6 +1299,8 @@ function polishBio(text){
   s=s.replace(/\bi\b(?!\.e)/g,'I').replace(/\bI(?=['’](m|ve|ll|d)\b)/g,'I');
   s=s.replace(/\bmoreso\b,?/gi,'Moreover,').replace(/\bmore so\b(?=,? i )/gi,'Moreover,');
   s=s.replace(/\bstill birth\b/gi,'stillbirth').replace(/\bafter stillbirth\b/gi,'after a stillbirth');
+  s=s.replace(/(\w)'(\w)/g,'$1\u2019$2');
+  s=s.replace(/(?<=\b(?:and|then|also|later|but) )(Secured|Worked|Joined|Moved|Became|Started|Served|Returned|Left)\b/g,m=>m.toLowerCase()).replace(/(?<=[a-z] )(Which|Where|Whom|Whose)\b/g,m=>m.toLowerCase()).replace(/\b(government|civil|public|private|permanent|contract|new|first|part-time|full-time) Job\b/g,'$1 job');
   s=s.replace(/\bvideos games\b/gi,'video games').replace(/\bvideos game\b/gi,'video game');
   s=s.replace(/\bfavorite\b/gi,'favourite').replace(/\bless privilege\b/gi,'less privileged').replace(/\bunder privilege\b/gi,'underprivileged');
   s=s.replace(/\b(was|were|am|is|are|been|being)\s+(not\s+)?(raise|bless|nurture|train|educate|adopt|name|motivate|encourage|inspire|promote|employ|appoint|baptize|baptise|ordain|mentor|honour|guide|treat|disappoint|marry|shape|move|build|teach)\b(?!d|ed)/gi,(m,a,n,v)=>a+(n||' ')+(/e$/i.test(v)?v+'d':/y$/i.test(v)?v.slice(0,-1)+'ied':v==='teach'?'taught':v+'ed'));
@@ -2154,13 +2156,17 @@ async function vaultRestore(key){
   Object.keys(pp).concat(Object.keys(pf)).forEach(id=>{if(!np[id]&&!nf[id])S.del[id]=Date.now();});
   S.people=np;S.families=nf;S.rootFamily=T.rootFamily||null;if(T.title!==undefined)S.title=T.title;
   S.savedAt=Date.now();firstRender=true;save();render();updateNote();
-  toast('Restored. Use "Undo the last merge" in the Edit section if you change your mind.',7000);
+  toast('Restored. Use "Undo the last restore" in the Edit section if you change your mind.',7000);
   if(modalOpen&&VIEW===null)showMenu();
 }
 function vaultSteps(){
   dialog('<p><b>Set up your online copy (free, about 5 minutes)</b></p><ol class="mrg" style="padding-left:18px"><li>Go to console.firebase.google.com and sign in with a Google account. Turn on 2-step verification for that account.</li><li>Tap Add project. Any name. You can turn Analytics off.</li><li>Open Build, then Realtime Database, then Create database. Pick any location and choose "locked mode".</li><li>Open the Rules tab. Delete everything there, paste the rules below, and tap Publish.</li><li>Open the Data tab. Copy the address at the top (it starts with https:// and ends with firebaseio.com or firebasedatabase.app). Paste it into the Menu here.</li></ol><textarea readonly id="vrules" rows="9" style="width:100%;font:12px monospace">'+esc(VRULES)+'</textarea><p class="empty">These rules mean nobody can erase or change a saved copy, and nobody can list or read anything without the long secret code made from your passphrase. Even then they only get scrambled text.</p><div class="actions"><button class="btn" data-d="copy">Copy the rules</button><button class="btn primary" data-d="1">Done</button></div>',v=>{
     if(v==='copy'){const ta=$('#vrules');try{navigator.clipboard.writeText(VRULES);}catch(e){ta.select();try{document.execCommand('copy');}catch(x){}}toast('Rules copied.',2500);return false;}
   });
+}
+function setupSection(){
+  return '<details class="acc" data-k="setup"'+(SETUP_OPEN?' open':'')+'><summary>Setup'+(EDIT?' <span class="st on">open</span>':'')+'</summary><div class="accb">'+
+    (EDIT?updSection()+vaultSection():'<p class="empty">App updates and the online safe copy are kept here. They are hidden until you enter the edit password.</p><button class="btn primary" data-act="setup-unlock">Enter the edit password</button>')+'</div></details>';
 }
 function vaultSection(){
   const u=vaultUrl(),on=!!VAULT.keys;
@@ -2522,7 +2528,7 @@ async function heirloomNow(){
   await deliver(new Blob([html],{type:'text/html'}),slug()+'-heirloom-'+stamp()+'.html','text/html');
   toast('Heirloom copy saved ('+mb+' MB).'+(html.length>8*1048576?' It is still large. Slideshow music files take a lot of space; remove some if it will not open.':''),7000);
 }
-let ACC_OPEN=false,EDIT_OPEN=false,THEME='light',BLOODSET=new Set();
+let ACC_OPEN=false,EDIT_OPEN=false,SETUP_OPEN=false,THEME='light',BLOODSET=new Set();
 const BGS=[['default','Default','#f4f5fa'],['cream','Cream','#fbf6e9'],['sky','Sky','#eaf4fb'],['mint','Mint','#eaf6ee'],['rose','Rose','#fbeff1']];
 const UIS=()=>Object.assign({bg:'default',blood:true,idle:5,gapB:4,gapF:4,line:'default',arrows:false},(S&&S.ui)||{});
 const gapBox=n=>n<=4?n*2:8+(n-4)*3, gapFam=n=>n<=4?n*2:8+(n-4)*5;
@@ -2599,7 +2605,7 @@ function editSection(){
 function showMenu(){
   VIEW=null;
   setModal('<div class="sh"><h2>Menu</h2><button class="x" data-close aria-label="Close">&#10005;</button></div><div class="sb">'+
-    '<div class="sec"><h4>Family slideshow</h4><p class="empty">Plays the photos of every family one after another. It shows the parents\u2019 names first, then their pictures, then the next parents, and starts again at the end. A password is needed.</p><button class="btn primary" data-act="ss-all">Play all slideshows</button>'+genMusicRow()+'</div>'+updSection()+vaultSection()+(S.cloud?'':accessSection())+editSection()+
+    '<div class="sec"><h4>Family slideshow</h4><p class="empty">Plays the photos of every family one after another. It shows the parents\u2019 names first, then their pictures, then the next parents, and starts again at the end. A password is needed.</p><button class="btn primary" data-act="ss-all">Play all slideshows</button>'+genMusicRow()+'</div>'+setupSection()+(S.cloud?'':accessSection())+editSection()+
     (cloudConfigured()?'<div class="sec"><h4>Online sharing</h4>'+cloudMenu()+'</div>':'')+famMenu()+'</div>');
 }
 async function applyRestore(o,silent){
@@ -2650,6 +2656,7 @@ document.addEventListener('click',async e=>{
     if(['backup','heirloom'].includes(a)&&!EDIT){await tell('Unlock editing first. Open Menu, then the Edit section.');return;}
     if(a==='ss-all'){startAllSlides();return;}
     if(a==='ics-export'){await icsExport();return;}
+    if(a==='setup-unlock'){if(await requireEdit()){SETUP_OPEN=true;showMenu();}return;}
     if(a==='vault-steps'){vaultSteps();return;}
     if(a.startsWith('vault-')){
       if(!await requireEdit())return;
@@ -2778,9 +2785,9 @@ document.addEventListener('change',async e=>{
   if(bad)toast(bad+(bad>1?' photos':' photo')+' could not be added. Try JPG or PNG pictures.');
 });
 $('#title').onclick=async()=>{if(!S.rootFamily)return;if(!await requireEdit())return;const t=await askText('Family tree name',S.title);if(t){S.title=t;save();render();}};
-$('#menu').onclick=()=>{if(S){ACC_OPEN=false;EDIT_OPEN=false;showMenu();}};
+$('#menu').onclick=()=>{if(S){ACC_OPEN=false;EDIT_OPEN=false;SETUP_OPEN=false;showMenu();}};
 $('#lock').onclick=()=>{lockEditing();toast('Editing is locked.',2500);};
-$('#note').onclick=()=>{if(S&&S.rootFamily){ACC_OPEN=false;EDIT_OPEN=false;showMenu();}};
+$('#note').onclick=()=>{if(S&&S.rootFamily){ACC_OPEN=false;EDIT_OPEN=false;SETUP_OPEN=false;showMenu();}};
 function fitZoom(){
   const root=$('#root'),t=$('#tree'),ul=t&&t.querySelector(':scope>ul');if(!root||!ul)return;
   t.style.zoom='1';

@@ -909,7 +909,7 @@ function musicStop(){if(MUS){MUS.pause();try{URL.revokeObjectURL(MUS.src);}catch
 /*FEAT-END*/
 
 /* ===== update check (optional). The app never replaces itself; it only tells you a newer version exists ===== */
-const APP_VERSION='2026-12-28.1';
+const APP_VERSION='2026-12-28.2';
 let UPD=null;
 function updLink(){try{return localStorage.getItem('ft_upd_url')||'';}catch(e){return '';}}
 function updBase(u){u=String(u||'').trim();if(!/^https:\/\//i.test(u))return '';if(/\.html?$/i.test(u))u=u.replace(/[^\/]*$/,'');else if(!/\/$/.test(u))u+='/';return u;}
@@ -2056,7 +2056,10 @@ function vaultSnapshot(){
   const lc=LIVE.cfg;o.live=lc?{i:lc.i,k:lc.k,fs:lc.fs,fc:lc.fc,pub:lc.pub,priv:lc.priv,kids:!!lc.kids}:null;
   return o;
 }
-function askPass(msg,twice,min){min=min||12;return new Promise(res=>dialog('<p>'+esc(msg)+'</p><label>Passphrase<input id="vp1" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label>'+(twice?'<label>Type it again<input id="vp2" type="password" autocomplete="off"></label>':'')+'<p class="empty" id="vp-err"></p><div class="actions"><button class="btn" data-d="0">Cancel</button><button class="btn primary" data-d="1">Continue</button></div>',v=>{
+const PWORDS=["acorn", "agate", "almond", "amber", "anchor", "apple", "arrow", "atlas", "axle", "badge", "bamboo", "basket", "beach", "birch", "bison", "bloom", "bottle", "breeze", "bridge", "button", "cabin", "cactus", "candle", "carpet", "cedar", "cherry", "cloud", "clover", "copper", "coral", "crest", "dawn", "delta", "denim", "dolphin", "donkey", "dove", "dragon", "drum", "dune", "eagle", "echo", "eden", "elbow", "elder", "elm", "ember", "engine", "fable", "falcon", "feather", "fern", "fiddle", "flame", "flint", "flower", "forest", "frost", "garden", "ginger", "glacier", "glow", "goblet", "gold", "grape", "gravel", "grove", "guitar", "hammer", "harbor", "harvest", "haven", "hazel", "heron", "hill", "hollow", "honey", "icing", "igloo", "inkwell", "inlet", "iris", "iron", "island", "isle", "ivory", "jackal", "jacket", "jade", "jasmine", "jet", "jewel", "jigsaw", "jolly", "jungle", "karma", "kayak", "kernel", "kettle", "kite", "kitten", "kiwi", "knot", "koala", "ladder", "lagoon", "lantern", "lark", "lemon", "lemonade", "lilac", "lime", "lotus", "lunar", "magnet", "mango", "maple", "marble", "meadow", "mint", "mirror", "mocha", "monkey", "moon", "moss", "nectar", "needle", "nest", "nickel", "nomad", "noodle", "north", "nova", "nutmeg", "oak", "oasis", "ocean", "olive", "onyx", "opal", "orange", "orchid", "otter", "outpost", "palace", "parrot", "peach", "pearl", "pebble", "pencil", "pepper", "pillow", "pine", "plum", "prairie", "quail", "quartz", "quest", "quiet", "quilt", "quince", "quiver", "rabbit", "rafter", "rain", "raven", "reef", "ripple", "river", "robin", "rocket", "rose", "saddle", "sage", "sailor", "salt", "silk", "silver", "spoon", "stone", "sugar", "sunset", "table", "tent", "thunder", "tide", "tiger", "timber", "tomato", "trail", "tulip", "tunnel", "turtle", "ultra", "umber", "umbrella", "unity", "upward", "urban", "urchin", "utopia", "vale", "valley", "vapor", "velvet", "vine", "violet", "violin", "vista", "vortex", "wagon", "wallet", "walnut", "whale", "wheat", "willow", "wind", "window", "wolf", "wren", "xenon", "yacht", "yam", "yarn", "yawn", "yellow", "yew", "yodel", "yogurt", "yonder", "zeal", "zebra", "zenith", "zest", "zinc", "zipper", "zodiac"];
+function genPass(){const n=PWORDS.length,out=[],buf=new Uint32Array(8);crypto.getRandomValues(buf);for(let i=0;i<7;i++){out.push(PWORDS[Math.floor(buf[i]/4294967296*n)]);}return out.join(' ')+' '+(10+Math.floor(buf[7]/4294967296*90));}
+function askPass(msg,twice,min,gen){min=min||12;return new Promise(res=>dialog('<p>'+esc(msg)+'</p><label>Passphrase<input id="vp1" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label>'+(twice?'<label>Type it again<input id="vp2" type="password" autocomplete="off"></label>':'')+(gen?'<button class="btn" data-d="g">Suggest a new passphrase for me</button><p id="vp-gen" class="empty" style="user-select:all;font-weight:600"></p>':'')+'<p class="empty" id="vp-err"></p><div class="actions"><button class="btn" data-d="0">Cancel</button><button class="btn primary" data-d="1">Continue</button></div>',v=>{
+  if(v==='g'){const p=genPass();$('#vp1').value=p;$('#vp1').type='text';$('#vp-gen').textContent='Write this down exactly, then tap Continue: '+p;return false;}
   if(v!=='1'){res(null);return;}
   const a=$('#vp1').value,e=$('#vp-err');
   if(a.length<min){e.textContent='Use at least '+min+' characters. Several random words joined together works well.';return false;}
@@ -2067,7 +2070,7 @@ async function vreq(base,path,opt){const r=await fetch(base+'/vaults/'+path,opt)
 async function vaultUnlock(){
   const base=vaultBase(vaultUrl());
   if(!base){await tell('Save your database address first.');return;}
-  const pass=await askPass('Enter the passphrase for your online copy. If this is your first time, choose a new one and write it down somewhere safe. Nobody can recover it for you.',false);
+  const pass=await askPass('Enter the passphrase for your online copy. If this is your first time, choose a new one and write it down somewhere safe. Nobody can recover it for you.',false,0,true);
   if(!pass)return;
   toast('Checking…',20000);
   try{

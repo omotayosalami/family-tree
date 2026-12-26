@@ -253,6 +253,7 @@ html[data-theme=dark] .tg input:checked+span{background:#4a5bd0;border-color:#4a
 .arr-m{display:flex}.arr-m button{flex:1;border:0;border-top:1px solid #c9cee9;background:var(--tint);color:var(--indigo);font-size:1.3rem;padding:4px 0;cursor:pointer}
 .arr-i.drag{opacity:.45}.arr-i.over{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
 .mrg{margin:6px 0 10px 18px;padding:0;line-height:1.55}.mrg li{margin:2px 0}
+#vbar{position:fixed;left:0;right:0;bottom:0;z-index:4;padding:6px 12px;text-align:center;font-size:12px;background:var(--card,#fff);color:var(--ink,#333);border-top:1px solid rgba(128,128,128,.4)}
 </style>
 </head>
 <body>
@@ -301,7 +302,7 @@ function normalize(s){
 function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('family-tree-heirloom',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
 async function dbGet(k){const d=await idb();return new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});}
 async function dbSet(k,v){const d=await idb();return new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);});}
-function save(){S.savedAt=Date.now();clearTimeout(saveT);saveT=setTimeout(async()=>{stampChanges();try{await dbSet(KEY,toStore());PERSIST=true;try{vaultAuto();}catch(x){}}catch(e){PERSIST=false;}updateNote();if(S.cloud)schedSync();},300);}
+function save(){if(VIEWER)return;S.savedAt=Date.now();clearTimeout(saveT);saveT=setTimeout(async()=>{stampChanges();try{await dbSet(KEY,toStore());PERSIST=true;try{vaultAuto();}catch(x){}}catch(e){PERSIST=false;}updateNote();if(S.cloud)schedSync();},300);}
 
 /* ---------- dates ---------- */
 function parse(d){if(!d)return null;const a=d.split('-').map(Number);if(a.length<3||a.some(isNaN))return null;return new Date(a[0],a[1]-1,a[2]);}
@@ -469,6 +470,7 @@ function render(){
   fitNames();if(firstRender){fitZoom();root.scrollLeft=(root.scrollWidth-root.clientWidth)/2;root.scrollTop=0;firstRender=false;}else{root.scrollLeft=sl;root.scrollTop=st;}
 }
 function updateNote(){
+  if(VIEWER)return;
   const b=$('#note');let msg='';
   if(!PERSIST)msg='This browser is not saving automatically. Tap here to save a backup file.';
   else if(cloudOn()&&pendingCount()&&!PWMEM)msg='Some changes are waiting to upload. Double-tap a person, enter the password, and they will send.';
@@ -907,7 +909,7 @@ function musicStop(){if(MUS){MUS.pause();try{URL.revokeObjectURL(MUS.src);}catch
 /*FEAT-END*/
 
 /* ===== update check (optional). The app never replaces itself; it only tells you a newer version exists ===== */
-const APP_VERSION='2026-12-26.1';
+const APP_VERSION='2026-12-28.1';
 let UPD=null;
 function updLink(){try{return localStorage.getItem('ft_upd_url')||'';}catch(e){return '';}}
 function updBase(u){u=String(u||'').trim();if(!/^https:\/\//i.test(u))return '';if(/\.html?$/i.test(u))u=u.replace(/[^\/]*$/,'');else if(!/\/$/.test(u))u+='/';return u;}
@@ -1210,7 +1212,7 @@ function idleCheck(){
 setInterval(idleCheck,10000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')idleCheck();});
 document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.classList&&d.classList.contains('acc')){if(d.dataset.k==='acc')ACC_OPEN=d.open;else if(d.dataset.k==='setup')SETUP_OPEN=d.open;else EDIT_OPEN=d.open;}},true);
-document.addEventListener('change',e=>{const t=e.target;if(t&&t.id==='idle-sel'){if(!EDIT)return;const m=+t.value||5;setUI('idle',m);idleReset();toast('Auto-lock set to '+m+(m===1?' minute':' minutes')+'.',3000);}});
+document.addEventListener('change',e=>{const t=e.target;if(t&&t.id==='live-kids'){if(EDIT&&LIVE.cfg){LIVE.cfg.kids=!!t.checked;LIVE.cfg.lastHash='';liveSaveCfg();toast('Saved. Tap Publish update now to apply it.',4000);}return;}if(t&&t.id==='idle-sel'){if(!EDIT)return;const m=+t.value||5;setUI('idle',m);idleReset();toast('Auto-lock set to '+m+(m===1?' minute':' minutes')+'.',3000);}});
 const NOSLEEP='data:video/webm;base64,GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAInEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHYTbuMU6uEElTDZ1OsggEeTbuMU6uEHFO7a1OsggIR7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsirXsYMPQkBNgI1MYXZmNjAuMTYuMTAwV0GNTGF2ZjYwLjE2LjEwMESJiECPQAAAAAAAFlSua8GuAQAAAAAAADjXgQFzxYgQr5P8tpTcs5yBACK1nIN1bmSIgQCGhVZfVlA4g4EBI+ODhA7msoDgibCBELqBEJqBAhJUw2f8c3OgY8CAZ8iaRaOHRU5DT0RFUkSHjUxhdmY2MC4xNi4xMDBzc9ZjwItjxYgQr5P8tpTcs2fIoUWjh0VOQ09ERVJEh5RMYXZjNjAuMzEuMTAyIGxpYnZweGfIoUWjiERVUkFUSU9ORIeTMDA6MDA6MDEuMDAwMDAwMDAwAB9DtnXt54EAo6OBAACAEAIAnQEqEAAQAABHCIWFiIWEiAICAAwNYAD+/6tQgKOVgQD6ALEBAAEQEAAYABhYL/QACAAAo5WBAfQAsQEAARAQABgAGFgv9AAIAACjlYEC7gCxAQABEBAAGAAYWC/0AAgAABxTu2uRu4+zgQC3iveBAfGCAZ/wgQM=';
 const SLEEPS=[0,15,30,60,120];
 let WAKE=false;
@@ -1868,6 +1870,7 @@ function askPassword(msg,twice,verify,plain){
   });
 }
 async function requireEdit(){
+  if(VIEWER){await tell('This is a live view. It cannot be edited.');return false;}
   if(EDIT)return true;
   if(!hasPw()&&!S.cloud){
     const p=await askPassword('Create a password for editing this family tree. Write it down and keep it safe. It cannot be recovered if forgotten.',true);
@@ -1915,7 +1918,7 @@ function showPerson(id){
   const parents=pf?'<button class="chip fam" data-family="'+pf.id+'"><span><b>'+esc(S.people[pf.husband].name+' & '+S.people[pf.wife].name)+'</b><small>Open parents</small></span></button>':'';
   setModal('<div class="sh"><h2>Profile</h2><button class="x" data-close aria-label="Close">&#10005;</button></div><div class="sb">'+
     '<div class="hd">'+avatar(p,'lg')+'<div><h3>'+esc(dname(p))+'</h3>'+(nameInfo(p).nee?'<span class="nee">Nee '+esc(nameInfo(p).nee)+'</span>':'')+'<p>'+esc(rel)+'</p></div></div>'+
-    (showDetails()?facts:'<p class="empty">'+(S.cloud?'Full details are for family members. Open Menu and tap Enter family code.':'Details are protected. Open Menu and tap Access details.')+'</p>')+
+    (showDetails()?facts:'<p class="empty">'+(VIEWER?'Details are for family members. Open Menu and tap See the details, then enter the family password.':(S.cloud?'Full details are for family members. Open Menu and tap Enter family code.':'Details are protected. Open Menu and tap Access details.'))+'</p>')+
     (showDetails()?'<div class="sec"><h4>Biography</h4>'+(hasBio(p)?'<button class="btn" data-act="bio-read" data-id="'+id+'">Read the '+(p.bioKind==='auto'?'autobiography':'biography')+'</button>':'<p class="empty">Not Available</p>')+(EDIT?'<button class="btn gold" data-act="bio-edit-p" data-id="'+id+'">'+(hasBio(p)?'Edit biography':'Write biography')+'</button>':'')+'</div>':'')+
     (parents?'<div class="sec"><h4>Parents</h4><div class="chips">'+parents+'</div></div>':'')+
     (spouses?'<div class="sec"><h4>'+(p.families.length>1?'Marriages':'Married to')+'</h4><div class="chips">'+spouses+'</div></div>':'')+
@@ -2040,7 +2043,7 @@ async function removePerson(id){
 
 /* ===== Online safe copy: optional, encrypted on this device, add-only on the server ===== */
 const VAULT={keys:null,id:'',lastHash:'',lastPush:0,busy:false,timer:0};
-const VRULES='{\n  "rules": {\n    ".read": false,\n    ".write": false,\n    "vaults": {\n      "$v": {\n        ".read": "$v.matches(/^[0-9a-f]{32}$/)",\n        "meta": {\n          ".write": "!data.exists() && $v.matches(/^[0-9a-f]{32}$/)",\n          ".validate": "newData.isString() && newData.val().length < 100"\n        },\n        "ver": {\n          "$n": {\n            ".write": "!data.exists() && $v.matches(/^[0-9a-f]{32}$/) && $n.matches(/^[0-9]{13}$/)",\n            ".validate": "newData.isString() && newData.val().length < 8000000"\n          }\n        }\n      }\n    }\n  }\n}';
+const VRULES='{\n  "rules": {\n    ".read": false,\n    ".write": false,\n    "vaults": {\n      "$v": {\n        ".read": "$v.matches(/^[0-9a-f]{32}$/)",\n        "meta": {\n          ".write": "!data.exists() && $v.matches(/^[0-9a-f]{32}$/)",\n          ".validate": "newData.isString() && newData.val().length < 100"\n        },\n        "ver": {\n          "$n": {\n            ".write": "!data.exists() && $v.matches(/^[0-9a-f]{32}$/) && $n.matches(/^[0-9]{13}$/)",\n            ".validate": "newData.isString() && newData.val().length < 8000000"\n          }\n        }\n      }\n    },\n    "pub": {\n      "$p": {\n        ".read": "$p.matches(/^[0-9a-f]{32}$/)",\n        "v": {\n          "$n": {\n            ".write": "!data.exists() && $p.matches(/^[0-9a-f]{32}$/) && $n.matches(/^[0-9]{13}$/)",\n            ".validate": "newData.isString() && newData.val().length < 4000000"\n          }\n        }\n      }\n    }\n  }\n}';
 function vaultUrl(){try{return localStorage.getItem('ft_vault_url')||'';}catch(e){return '';}}
 function vaultBase(u){u=String(u||'').trim().replace(/\/+$/,'');return /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.(firebasedatabase\.app|firebaseio\.com)$/i.test(u)||/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(u)?u:'';}
 const hexs=u=>Array.from(u).map(b=>b.toString(16).padStart(2,'0')).join('');
@@ -2050,12 +2053,13 @@ function vaultSnapshot(){
   const o={v:1,title:S.title||'',rootFamily:S.rootFamily,dv:Math.max(DATAV,+S.dv||0),people:{},families:{}};
   Object.keys(S.people).forEach(id=>{const q=Object.assign({},S.people[id]);delete q.photo;delete q.photos;delete q.music;o.people[id]=q;});
   Object.keys(S.families).forEach(id=>{const q=Object.assign({},S.families[id]);delete q.photos;delete q.music;o.families[id]=q;});
+  const lc=LIVE.cfg;o.live=lc?{i:lc.i,k:lc.k,fs:lc.fs,fc:lc.fc,pub:lc.pub,priv:lc.priv,kids:!!lc.kids}:null;
   return o;
 }
-function askPass(msg,twice){return new Promise(res=>dialog('<p>'+esc(msg)+'</p><label>Passphrase<input id="vp1" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label>'+(twice?'<label>Type it again<input id="vp2" type="password" autocomplete="off"></label>':'')+'<p class="empty" id="vp-err"></p><div class="actions"><button class="btn" data-d="0">Cancel</button><button class="btn primary" data-d="1">Continue</button></div>',v=>{
+function askPass(msg,twice,min){min=min||12;return new Promise(res=>dialog('<p>'+esc(msg)+'</p><label>Passphrase<input id="vp1" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label>'+(twice?'<label>Type it again<input id="vp2" type="password" autocomplete="off"></label>':'')+'<p class="empty" id="vp-err"></p><div class="actions"><button class="btn" data-d="0">Cancel</button><button class="btn primary" data-d="1">Continue</button></div>',v=>{
   if(v!=='1'){res(null);return;}
   const a=$('#vp1').value,e=$('#vp-err');
-  if(a.length<12){e.textContent='Use at least 12 characters. Several random words joined together works well.';return false;}
+  if(a.length<min){e.textContent='Use at least '+min+' characters. Several random words joined together works well.';return false;}
   if(twice&&a!==$('#vp2').value){e.textContent='The two do not match.';return false;}
   res(a);
 }));}
@@ -2083,9 +2087,59 @@ async function vaultUnlock(){
     VAULT.keys=await deriveKeys(pass,b64d(meta),ENC_IT);VAULT.id=id;
     let st=null;try{st=await dbGet(KEY+':vault');}catch(e){}
     const same=!!st&&st.id===id;VAULT.lastHash=same?st.h||'':'';VAULT.lastPush=same?st.t||0:0;
-    toast('Online copy unlocked for this session.',4000);
-    await vaultPush(true);
+    let have=0;try{const o=await vreq(base,id+'/ver.json?shallow=true',{cache:'no-store'});have=Object.keys(o||{}).length;}catch(e){}
+    if(have){toast('Online copy unlocked. To bring a saved copy onto this device, tap Saved copies and restore.',7000);}
+    else{toast('Online copy unlocked for this session.',4000);await vaultPush(true);}
   }catch(e){toast(vaultErr(e),9000);}
+  if(modalOpen&&VIEW===null)showMenu();
+}
+
+/* ---- one-step admin setup on a new device ---- */
+function deviceSetupAsk(){return new Promise(res=>dialog('<p>Enter the two things from your first device. Nothing is sent to anyone but your own database.</p><label>Database address<input id="ds-url" autocomplete="off" inputmode="url" placeholder="https://yourproject-default-rtdb.europe-west1.firebasedatabase.app" value="'+esc(vaultUrl())+'"></label><label>Online-copy passphrase<input id="ds-p" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label><label style="display:flex;gap:8px;align-items:flex-start"><input id="ds-same" type="checkbox" checked style="width:auto;margin-top:4px"><span>Also use this passphrase as the editing password on this device (so you do not have to make a second one)</span></label><p class="empty" id="ds-err" style="color:#a33"></p><div class="row-btns"><button class="btn primary" data-d="1">Set up</button><button class="btn" data-d="0">Cancel</button></div>',v=>{
+  if(v!=='1'){res(null);return;}
+  const u=vaultBase($('#ds-url').value),p=$('#ds-p').value,e=$('#ds-err');
+  if(!u){e.textContent='That address does not look right. It should start with https:// and end with firebasedatabase.app';return false;}
+  if(p.length<12){e.textContent='Your passphrase is at least 12 characters.';return false;}
+  res({u:u,p:p,same:$('#ds-same').checked});
+}));}
+async function deviceSetup(){
+  if(VIEWER||hasPw())return;
+  const a=await deviceSetupAsk();if(!a)return;
+  toast('Looking for your online copy…',30000);
+  let T=null,id,keys,key;
+  try{
+    id=hexs(await pbkdf2(utf8e(a.p),utf8e('family-tree-vault-id-v1'),ENC_IT,16));
+    const meta=await vreq(a.u,id+'/meta.json',{cache:'no-store'});
+    if(!meta){$('#toast').classList.remove('show');await tell('No online copy was found for that passphrase at that address. Check both, including capital letters and spaces. Nothing was changed.');return;}
+    keys=await deriveKeys(a.p,b64d(meta),ENC_IT);
+    const o=await vreq(a.u,id+'/ver.json?shallow=true',{cache:'no-store'});
+    const ks=Object.keys(o||{}).sort();
+    if(!ks.length){$('#toast').classList.remove('show');await tell('The online copy exists but has no saved tree yet. Save a copy from your first device, then try again.');return;}
+    for(let i=ks.length-1;i>=0&&!T&&i>=ks.length-5;i--){
+      const blob=await vreq(a.u,id+'/ver/'+ks[i]+'.json',{cache:'no-store'});
+      const plain=blob&&unseal(keys,b64d(blob));
+      if(plain){try{const x=JSON.parse(utf8d(plain));if(x&&x.people&&x.families){T=x;key=ks[i];}}catch(e){}}
+    }
+    if(!T){$('#toast').classList.remove('show');await tell('The saved copy could not be opened. The passphrase may be wrong.');return;}
+  }catch(e){toast(vaultErr(e),9000);return;}
+  $('#toast').classList.remove('show');
+  if((+T.dv||0)>DATAV){await tell('That copy was made by a newer version of the app. Update the app first.');return;}
+  const nP=Object.keys(T.people).length,have=Object.keys(S.people||{}).length;
+  if(!await askConfirm('Found your tree with '+nP+' people'+(have?'. This device already has '+have+' people, which will be replaced by it':'')+'. Set up this device from it?','Set up'))return;
+  try{await dbSet(KEY+':premerge',{t:Date.now(),data:jclone(toStore())});HAS_PRE=true;}catch(e){HAS_PRE=false;}
+  try{localStorage.setItem('ft_vault_url',a.u);}catch(e){}
+  if(a.same){setPw(a.p);PWMEM=a.p;}
+  setEdit(true);
+  const pp=S.people||{},pf=S.families||{},np={},nf={};
+  Object.keys(T.people).forEach(i=>{const q=T.people[i],l=pp[i];if(l){if(l.photo!==undefined)q.photo=l.photo;if(l.photos)q.photos=l.photos;if(l.music)q.music=l.music;}np[i]=q;});
+  Object.keys(T.families).forEach(i=>{const q=T.families[i],l=pf[i];if(l){if(l.photos)q.photos=l.photos;if(l.music)q.music=l.music;}nf[i]=q;});
+  S.people=np;S.families=nf;S.rootFamily=T.rootFamily||null;if(T.title!==undefined)S.title=T.title;
+  if(T.live&&T.live.i&&T.live.priv){LIVE.cfg=Object.assign({lastPub:0,lastHash:''},T.live);LIVE.dk=null;try{await dbSet(KEY+':live',LIVE.cfg);}catch(e){}}
+  VAULT.keys=keys;VAULT.id=id;VAULT.lastHash=hash53(JSON.stringify(vaultSnapshot()));VAULT.lastPush=Date.now();
+  try{await dbSet(KEY+':vault',{t:VAULT.lastPush,h:VAULT.lastHash,id:id});}catch(e){}
+  S.savedAt=Date.now();firstRender=true;save();render();updateNote();
+  SETUP_OPEN=true;
+  await tell('This device is ready. Your tree and family link are here'+(a.same?', and your passphrase is also your editing password on this device':'. Create an editing password when asked')+'. Photos and music are not stored online, so add them from your backup if needed.');
   if(modalOpen&&VIEW===null)showMenu();
 }
 function vaultErr(e){const m=String(e&&e.message||e);
@@ -2155,6 +2209,7 @@ async function vaultRestore(key){
   S.del=S.del||{};
   Object.keys(pp).concat(Object.keys(pf)).forEach(id=>{if(!np[id]&&!nf[id])S.del[id]=Date.now();});
   S.people=np;S.families=nf;S.rootFamily=T.rootFamily||null;if(T.title!==undefined)S.title=T.title;
+  if(T.live&&T.live.i&&T.live.priv){const keep=LIVE.cfg&&LIVE.cfg.i===T.live.i?LIVE.cfg:null;LIVE.cfg=Object.assign({lastPub:0,lastHash:''},keep||{},T.live);LIVE.dk=null;try{await dbSet(KEY+':live',LIVE.cfg);}catch(e){}}
   S.savedAt=Date.now();firstRender=true;save();render();updateNote();
   toast('Restored. Use "Undo the last restore" in the Edit section if you change your mind.',7000);
   if(modalOpen&&VIEW===null)showMenu();
@@ -2167,9 +2222,200 @@ function vaultSteps(){
 /* sensitive changes ask for the editing password again, even while editing is unlocked */
 function reauth(msg){return askPassword(msg,false);}
 function setupSection(){
-  return '<details class="acc" data-k="setup"'+(SETUP_OPEN?' open':'')+'><summary>Setup'+(EDIT?' <span class="st on">open</span>':'')+'</summary><div class="accb">'+
-    (EDIT?updSection()+vaultSection():'<p class="empty">App updates and the online safe copy are kept here. They are hidden until you enter the edit password.</p><button class="btn primary" data-act="setup-unlock">Enter the edit password</button>')+'</div></details>';
+  return '<details class="acc" data-k="setup"'+(SETUP_OPEN||(!EDIT&&!hasPw())?' open':'')+'><summary>Setup'+(EDIT?' <span class="st on">open</span>':'')+'</summary><div class="accb">'+
+    (EDIT?updSection()+vaultSection()+liveSection():(!hasPw()?'<div class="sec"><h4>Already have an online copy?</h4><p class="empty">Set up this device in one step. Enter your database address and your online-copy passphrase once. Your tree and your family link come across, and this device is ready to edit and publish.</p><button class="btn primary" data-act="device-setup">Set up this device from my online copy</button></div>':'')+'<p class="empty">App updates and the online safe copy are kept here. They are hidden until you enter the edit password.</p><button class="btn primary" data-act="setup-unlock">Enter the edit password</button>')+'</div></details>';
 }
+
+/* ===== Live family view: you publish, relatives watch (read-only) ===== */
+const LIVE={cfg:null,dk:null};
+let VIEWER=null;
+const VW={top:'',last:'',P:null,basic:null,det:null,dk:null,timer:0,t:0};
+const b64u=u=>b64(u).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const b64ud=s=>b64d(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4));
+const subtleOK=()=>!!(window.crypto&&crypto.subtle&&crypto.subtle.generateKey);
+const ECP={name:'ECDSA',namedCurve:'P-256'},ECS={name:'ECDSA',hash:'SHA-256'};
+async function liveNewKeys(){const kp=await crypto.subtle.generateKey(ECP,true,['sign','verify']);return {priv:await crypto.subtle.exportKey('jwk',kp.privateKey),pub:b64u(new Uint8Array(await crypto.subtle.exportKey('raw',kp.publicKey)))};}
+async function liveSign(jwk,msg){const k=await crypto.subtle.importKey('jwk',jwk,ECP,false,['sign']);return new Uint8Array(await crypto.subtle.sign(ECS,k,utf8e(msg)));}
+async function liveVerify(pub,sig,msg){const k=await crypto.subtle.importKey('raw',b64ud(pub),ECP,false,['verify']);return crypto.subtle.verify(ECS,k,sig,utf8e(msg));}
+function isMinor(p){const d=parse(p.dob);return !!d&&(Date.now()-d.getTime())/31557600000<18;}
+function liveBasic(cfg){
+  const o={title:S.title||'',rootFamily:S.rootFamily,people:{},families:{}};
+  Object.values(S.people).forEach(p=>{
+    const q={};PUBP.forEach(k=>{if(k!=='photo'&&p[k]!==undefined)q[k]=p[k];});
+    if(cfg.kids&&!isDead(p)&&isMinor(p)){q.name=callName(p)||'Child';q.call='';}
+    o.people[p.id]=q;
+  });
+  Object.values(S.families).forEach(f=>{const q={};PUBF.forEach(k=>{if(f[k]!==undefined)q[k]=f[k];});o.families[f.id]=q;});
+  return o;
+}
+function liveDetails(){
+  const o={people:{},families:{}};
+  Object.values(S.people).forEach(p=>{const q=Object.assign({},p);delete q.photo;delete q.photos;delete q.music;o.people[p.id]=q;});
+  Object.values(S.families).forEach(f=>{const q=Object.assign({},f);delete q.photos;delete q.music;o.families[f.id]=q;});
+  return o;
+}
+function liveLink(cfg){
+  const base=updBase(updLink());
+  return base+'#live='+b64u(utf8e(JSON.stringify({u:vaultBase(vaultUrl()),i:cfg.i,k:cfg.k,p:cfg.pub})));
+}
+async function liveSaveCfg(){try{await dbSet(KEY+':live',LIVE.cfg);}catch(e){}try{if(VAULT.keys)vaultPush(false);}catch(e){}}
+async function liveFamilyKeys(){
+  const cfg=LIVE.cfg;if(LIVE.dk)return LIVE.dk;
+  const pass=await askPass('Enter the family password to publish.',false);
+  if(!pass)return null;
+  const dk=await deriveKeys(pass,b64d(cfg.fs),ENC_IT);
+  if(!unseal(dk,b64d(cfg.fc))){await tell('That is not the family password you chose for this link.');return null;}
+  LIVE.dk=dk;return dk;
+}
+async function livePublish(manual){
+  const cfg=LIVE.cfg;if(!cfg)return;
+  const base=vaultBase(vaultUrl());
+  if(!base){await tell('Save your database address first (Setup, Online safe copy).');return;}
+  if(!vaultReady()){await tell('Unlock the Edit section first, so that the details can be included.');return;}
+  const dk=await liveFamilyKeys();if(!dk)return;
+  toast('Publishing\u2026',20000);
+  try{
+    const bj=JSON.stringify(liveBasic(cfg)),dj=JSON.stringify(liveDetails()),h=hash53(bj+'|'+dj);
+    if(h===cfg.lastHash){toast('Nothing has changed since your last update.',4000);return;}
+    const bs=rnd(16),bk=await deriveKeys(cfg.k,bs,1000);
+    const P={v:1,bs:b64(bs),ds:cfg.fs,b:b64(seal(bk,utf8e(bj))),d:b64(seal(dk,utf8e(dj)))};
+    if(P.b.length+P.d.length>3900000)throw new Error('TOOBIG');
+    let key=Date.now(),ok=false;
+    for(let i=0;i<3&&!ok;i++,key++){
+      const ks=String(key).padStart(13,'0');
+      P.s=b64(await liveSign(cfg.priv,ks+'.'+P.bs+'.'+P.ds+'.'+P.b+'.'+P.d));
+      const r=await fetch(base+'/pub/'+cfg.i+'/v/'+ks+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(JSON.stringify(P))});
+      if(r.ok)ok=true;else if(r.status!==401&&r.status!==403)throw new Error('HTTP '+r.status);
+    }
+    if(!ok)throw new Error('HTTP 403');
+    cfg.lastHash=h;cfg.lastPub=Date.now();await liveSaveCfg();
+    toast('Published. Relatives with the link will see it within about half a minute.',6000);
+  }catch(e){toast(vaultErr(e),9000);}
+  if(modalOpen&&VIEW===null)showMenu();
+}
+async function liveCreate(reset){
+  if(!subtleOK()){await tell('This needs a secure page. Open the app from your https link, or in Chrome.');return;}
+  if(!vaultBase(vaultUrl())){await tell('Save your database address first (Setup, Online safe copy).');return;}
+  if(!updBase(updLink())){await tell('Paste your app link first (Setup, App updates). The family link is built from it.');return;}
+  let old=LIVE.cfg;
+  if(reset&&!await askConfirm('This makes a new link. Relatives will need the new link. The old link keeps showing the old tree until you delete it in Firebase. Continue?','Make new link'))return;
+  let fs,fc;
+  if(reset&&old){fs=old.fs;fc=old.fc;}
+  else{
+    const pass=await askPass('Choose the FAMILY password. Relatives type it to see the full details. Use a few easy words, at least 12 characters, and make it different from your other passwords.',true);
+    if(!pass)return;
+    toast('Working\u2026',20000);
+    fs=b64(rnd(16));const dk=await deriveKeys(pass,b64d(fs),ENC_IT);LIVE.dk=dk;fc=b64(seal(dk,utf8e('family')));
+  }
+  const kp=await liveNewKeys();
+  LIVE.cfg={i:hexs(rnd(16)),k:b64u(rnd(32)),fs:fs,fc:fc,pub:kp.pub,priv:kp.priv,kids:old?!!old.kids:false,lastPub:0,lastHash:''};
+  await liveSaveCfg();
+  $('#toast').classList.remove('show');
+  showMenu();
+  await livePublish(true);
+  if(!VAULT.keys)await tell('Tip: so that you can publish from another device if this one breaks, unlock the Online safe copy and tap Save a copy now. Your link settings are kept inside it, locked with your passphrase.');
+}
+async function liveChangeFp(){
+  const cfg=LIVE.cfg;if(!cfg)return;
+  const pass=await askPass('Choose a NEW family password. Relatives will need it from now on. At least 12 characters.',true);
+  if(!pass)return;
+  toast('Working\u2026',20000);
+  const fs=b64(rnd(16)),dk=await deriveKeys(pass,b64d(fs),ENC_IT);
+  cfg.fs=fs;cfg.fc=b64(seal(dk,utf8e('family')));cfg.lastHash='';LIVE.dk=dk;await liveSaveCfg();
+  $('#toast').classList.remove('show');
+  await livePublish(true);
+}
+function liveSection(){
+  const cfg=LIVE.cfg;
+  let h='<div class="sec"><h4>Live family view (optional)</h4><p class="empty">Relatives open a private link and see the tree update after you publish. Everyone sees names and family links. Only people who know the family password see the details. Nobody can change anything from the link. You decide when to publish. Photos are not included. Your link settings are kept inside your encrypted online copy, so you can publish from any device after restoring it there.</p>';
+  if(!vaultBase(vaultUrl()))return h+'<p class="empty">First save your database address in "Online safe copy" above.</p></div>';
+  if(!cfg)return h+'<button class="btn primary" data-act="live-create">Create the family link</button></div>';
+  const link=liveLink(cfg);
+  h+='<label>Family link<input id="live-link" readonly value="'+esc(link)+'"></label><div class="row-btns"><button class="btn" data-act="live-copy">Copy link</button><button class="btn" data-act="live-share">Share link</button></div>';
+  h+='<p class="empty">'+(cfg.lastPub?'Last published: '+new Date(cfg.lastPub).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'Not published yet.')+' Anyone who has this link can see the names and family links, so send it only to family.</p>';
+  h+='<button class="btn primary" data-act="live-publish">Publish update now</button>';
+  h+='<label style="flex-direction:row;gap:8px;align-items:center"><input type="checkbox" id="live-kids" data-act="live-kids" style="width:auto"'+(cfg.kids?' checked':'')+'> Show only the call name of living children under 18 in the basic view</label>';
+  h+='<div class="row-btns"><button class="btn" data-act="live-fp">Change family password</button><button class="btn" data-act="live-reset">Make a new link</button><button class="btn" data-act="live-forget">Stop sharing</button></div></div>';
+  return h;
+}
+/* ----- the relative's side ----- */
+async function vpub(c,path){const r=await fetch(c.u+'/pub/'+c.i+'/'+path,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}
+function vbar(msg){let b=$('#vbar');if(!b){b=document.createElement('div');b.id='vbar';document.body.appendChild(b);}b.textContent=msg;}
+async function viewerPull(first){
+  const c=VIEWER;
+  try{
+    const ks=await vpub(c,'v.json?shallow=true');
+    const keys=Object.keys(ks||{}).sort().reverse();
+    if(!keys.length){vbar('Nothing has been published yet. Try again later.');return;}
+    if(!first&&keys[0]===VW.top)return;
+    VW.top=keys[0];
+    for(const key of keys.slice(0,8)){
+      try{
+        const raw=await vpub(c,'v/'+key+'.json');
+        const P=typeof raw==='string'?JSON.parse(raw):null;
+        if(!P||P.v!==1)continue;
+        if(!await liveVerify(c.p,b64d(P.s),key+'.'+P.bs+'.'+P.ds+'.'+P.b+'.'+P.d))continue;
+        const bp=unseal(await deriveKeys(c.k,b64d(P.bs),1000),b64d(P.b));
+        if(!bp)continue;
+        VW.P=P;VW.basic=JSON.parse(utf8d(bp));VW.last=key;VW.t=+key;VW.det=null;
+        if(VW.dk&&VW.dk.ds===P.ds){const dp=unseal(VW.dk.keys,b64d(P.d));if(dp)VW.det=JSON.parse(utf8d(dp));}
+        viewerApply();return;
+      }catch(e){}
+    }
+    if(!VW.basic)vbar('Could not open the family tree. The link may be wrong or damaged.');
+  }catch(e){if(!VW.basic)vbar('Could not reach the family tree. Check your internet connection.');}
+}
+function viewerApply(){
+  const B=VW.basic,D=VIEWD?VW.det:null,people={},families={};
+  Object.keys(B.people).forEach(id=>{people[id]=Object.assign({},blank(),B.people[id]);});
+  Object.keys(B.families).forEach(id=>{families[id]=Object.assign({},B.families[id]);});
+  if(D){
+    Object.keys(D.people||{}).forEach(id=>{if(people[id])Object.assign(people[id],D.people[id]);});
+    Object.keys(D.families||{}).forEach(id=>{if(families[id])Object.assign(families[id],D.families[id]);});
+  }
+  S=normalize(Object.assign(emptyState(),{title:B.title||'',rootFamily:B.rootFamily||null,people:people,families:families}));
+  render();updateLock();
+  vbar('Live family view \u00b7 read only \u00b7 updated '+new Date(VW.t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+(VIEWD?' \u00b7 details shown':''));
+}
+async function viewerFamily(){
+  if(!VW.P){await tell('The tree has not opened yet. Try again in a moment.');return;}
+  const pass=await askPass('Enter the family password to see the full details.',false,1);
+  if(!pass)return;
+  toast('Checking\u2026',15000);
+  const keys=await deriveKeys(pass,b64d(VW.P.ds),ENC_IT),dp=unseal(keys,b64d(VW.P.d));
+  $('#toast').classList.remove('show');
+  if(!dp){await new Promise(r=>setTimeout(r,1500));await tell('That is not the family password.');return;}
+  VW.dk={ds:VW.P.ds,keys:keys};VW.det=JSON.parse(utf8d(dp));VIEWD=true;viewerApply();
+}
+function viewerMenu(){
+  VIEW=null;
+  dialog('<p><b>Live family view</b></p><p class="empty">You can look around but not change anything. The tree updates by itself when the family keeper publishes a change.</p><div class="actions" style="flex-direction:column;gap:8px">'+(VIEWD?'<button class="btn" data-d="hide">Hide the details</button>':'<button class="btn primary" data-d="fam">See the details (family password)</button>')+'<button class="btn" data-d="ref">Refresh now</button><button class="btn" data-d="0">Close</button></div>',v=>{
+    if(v==='fam')setTimeout(viewerFamily,60);
+    else if(v==='hide'){VIEWD=false;viewerApply();}
+    else if(v==='ref')setTimeout(()=>viewerPull(true),60);
+  });
+}
+async function viewerBoot(cfg){
+  VIEWER=cfg;KEY='viewer-'+cfg.i;PERSIST=false;
+  S=normalize(emptyState());
+  try{const th=await dbGet(KEY+':theme');if(th==='dark'||th==='light')THEME=th;}catch(e){}
+  applyLook();
+  vbar('Opening the family tree\u2026');
+  document.body.classList.add('viewer');
+  await viewerPull(true);
+  VW.timer=setInterval(()=>{if(document.visibilityState==='visible'&&navigator.onLine!==false)viewerPull(false);},20000);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')viewerPull(false);});
+}
+function viewerCfgFromHash(){
+  try{
+    const m=location.hash.match(/^#live=([A-Za-z0-9_-]+)/);if(!m)return null;
+    const c=JSON.parse(utf8d(b64ud(m[1])));
+    if(!c||!vaultBase(c.u)||!/^[0-9a-f]{32}$/.test(c.i||'')||typeof c.k!=='string'||typeof c.p!=='string')return null;
+    if(!subtleOK())return null;
+    return {u:vaultBase(c.u),i:c.i,k:c.k,p:c.p};
+  }catch(e){return null;}
+}
+
 function vaultSection(){
   const u=vaultUrl(),on=!!VAULT.keys;
   let h='<div class="sec"><h4>Online safe copy (optional)</h4><p class="empty">Keeps scrambled copies of your tree online, so you can recover it if this phone is lost. It is turned off until you set it up. Names, dates and biographies are locked with your passphrase on this device before they leave it, so the server only ever holds unreadable text. Photos are not sent.</p>';
@@ -2605,6 +2851,7 @@ function editSection(){
   return h+'</div></details>';
 }
 function showMenu(){
+  if(VIEWER){viewerMenu();return;}
   VIEW=null;
   setModal('<div class="sh"><h2>Menu</h2><button class="x" data-close aria-label="Close">&#10005;</button></div><div class="sb">'+
     '<div class="sec"><h4>Family slideshow</h4><p class="empty">Plays the photos of every family one after another. It shows the parents\u2019 names first, then their pictures, then the next parents, and starts again at the end. A password is needed.</p><button class="btn primary" data-act="ss-all">Play all slideshows</button>'+genMusicRow()+'</div>'+setupSection()+(S.cloud?'':accessSection())+editSection()+
@@ -2658,7 +2905,19 @@ document.addEventListener('click',async e=>{
     if(['backup','heirloom'].includes(a)&&!EDIT){await tell('Unlock editing first. Open Menu, then the Edit section.');return;}
     if(a==='ss-all'){startAllSlides();return;}
     if(a==='ics-export'){await icsExport();return;}
+    if(a==='device-setup'){await deviceSetup();return;}
     if(a==='setup-unlock'){if(await requireEdit()){SETUP_OPEN=true;showMenu();}return;}
+    if(a==='live-kids'){return;}
+    if(a.startsWith('live-')){
+      if(!await requireEdit())return;
+      if(a==='live-create'){await liveCreate(false);return;}
+      if(a==='live-publish'){await livePublish(true);return;}
+      if(a==='live-reset'){await liveCreate(true);return;}
+      if(a==='live-fp'){await liveChangeFp();return;}
+      if(a==='live-copy'){const l=LIVE.cfg&&liveLink(LIVE.cfg);try{await navigator.clipboard.writeText(l);toast('Link copied.',3000);}catch(e){const el=$('#live-link');if(el){el.select();try{document.execCommand('copy');toast('Link copied.',3000);}catch(x){}}}return;}
+      if(a==='live-share'){const l=LIVE.cfg&&liveLink(LIVE.cfg);try{if(navigator.share)await navigator.share({title:'Family tree',text:'Our family tree',url:l});else{await navigator.clipboard.writeText(l);toast('Link copied.',3000);}}catch(e){}return;}
+      if(a==='live-forget'){if(await askConfirm('Stop sharing from this phone? The link stops updating. The tree stays online until you delete the "pub" item in Firebase.','Stop sharing')){LIVE.cfg=null;LIVE.dk=null;try{await dbSet(KEY+':live',null);}catch(e){}showMenu();}return;}
+    }
     if(a==='vault-steps'){vaultSteps();return;}
     if(a.startsWith('vault-')){
       if(!await requireEdit())return;
@@ -2855,6 +3114,8 @@ document.addEventListener('change',e=>{
 $('#find').addEventListener('click',showFind);
 $('#theme').addEventListener('click',toggleTheme);
 (async function boot(){
+  const vcfg=viewerCfgFromHash();
+  if(vcfg){await viewerBoot(vcfg);return;}
   let seed=null;
   try{const t=$('#seed').textContent.trim();if(t&&t!=='null')seed=JSON.parse(t);}catch(e){}
   KEY=seed&&seed.id?'tree-'+seed.id:'tree-main';
@@ -2872,6 +3133,7 @@ $('#theme').addEventListener('click',toggleTheme);
   try{const sy=await dbGet(KEY+':sync');if(sy)SY=Object.assign({ru:{},rd:{},pu:{},rmu:0,last:0,rt:'',fk:'',acc:false},sy);}catch(e){}
   snapInit();
   try{const pm=await dbGet(KEY+':premerge');HAS_PRE=!!(pm&&pm.data);}catch(e){}
+  try{LIVE.cfg=(await dbGet(KEY+':live'))||null;}catch(e){}
   try{const lt=+localStorage.getItem('ft_upd_t')||0;if(updLink()&&Date.now()-lt>12*3600e3)setTimeout(()=>checkUpdate(false),4000);}catch(e){}
   try{if('serviceWorker' in navigator&&/^https:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});}catch(e){}
   try{const th=await dbGet(KEY+':theme');if(th==='dark'||th==='light')THEME=th;else if(S.ui&&S.ui.theme==='dark')THEME='dark';}catch(e){if(S.ui&&S.ui.theme==='dark')THEME='dark';}

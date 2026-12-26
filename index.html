@@ -907,7 +907,7 @@ function musicStop(){if(MUS){MUS.pause();try{URL.revokeObjectURL(MUS.src);}catch
 /*FEAT-END*/
 
 /* ===== update check (optional). The app never replaces itself; it only tells you a newer version exists ===== */
-const APP_VERSION='2026-12-19.3';
+const APP_VERSION='2026-12-26.1';
 let UPD=null;
 function updLink(){try{return localStorage.getItem('ft_upd_url')||'';}catch(e){return '';}}
 function updBase(u){u=String(u||'').trim();if(!/^https:\/\//i.test(u))return '';if(/\.html?$/i.test(u))u=u.replace(/[^\/]*$/,'');else if(!/\/$/.test(u))u+='/';return u;}
@@ -2082,7 +2082,7 @@ async function vaultUnlock(){
     }
     VAULT.keys=await deriveKeys(pass,b64d(meta),ENC_IT);VAULT.id=id;
     let st=null;try{st=await dbGet(KEY+':vault');}catch(e){}
-    VAULT.lastHash=st&&st.h||'';VAULT.lastPush=st&&st.t||0;
+    const same=!!st&&st.id===id;VAULT.lastHash=same?st.h||'':'';VAULT.lastPush=same?st.t||0:0;
     toast('Online copy unlocked for this session.',4000);
     await vaultPush(true);
   }catch(e){toast(vaultErr(e),9000);}
@@ -2111,7 +2111,7 @@ async function vaultPush(manual){
     }
     if(!ok)throw new Error('HTTP 403');
     VAULT.lastHash=h;VAULT.lastPush=Date.now();
-    try{await dbSet(KEY+':vault',{t:VAULT.lastPush,h:h});}catch(e){}
+    try{await dbSet(KEY+':vault',{t:VAULT.lastPush,h:h,id:VAULT.id});}catch(e){}
     if(manual)toast('A private, encrypted copy was saved online.',5000);
   }catch(e){if(manual)toast(vaultErr(e),9000);}
   finally{VAULT.busy=false;}
@@ -2164,6 +2164,8 @@ function vaultSteps(){
     if(v==='copy'){const ta=$('#vrules');try{navigator.clipboard.writeText(VRULES);}catch(e){ta.select();try{document.execCommand('copy');}catch(x){}}toast('Rules copied.',2500);return false;}
   });
 }
+/* sensitive changes ask for the editing password again, even while editing is unlocked */
+function reauth(msg){return askPassword(msg,false);}
 function setupSection(){
   return '<details class="acc" data-k="setup"'+(SETUP_OPEN?' open':'')+'><summary>Setup'+(EDIT?' <span class="st on">open</span>':'')+'</summary><div class="accb">'+
     (EDIT?updSection()+vaultSection():'<p class="empty">App updates and the online safe copy are kept here. They are hidden until you enter the edit password.</p><button class="btn primary" data-act="setup-unlock">Enter the edit password</button>')+'</div></details>';
@@ -2682,6 +2684,7 @@ document.addEventListener('click',async e=>{
     else if(a==='hide-details'){VIEWD=false;if(!EDIT)relock();render();showMenu();toast('Details hidden.',2500);}
     else if(a==='vpw-set'){
       if(!await requireEdit())return;
+      if(await reauth('Enter the editing password to change the details password.')===null)return;
       const np=await askPassword('Create the details password. It must be different from the editing password.',true);
       if(np===null)return;
       if(np===PWMEM||checkPw(np)||(S.enc&&await unwrap('ke',np))){await tell('Please use a different password from the editing one.');return;}
@@ -2694,6 +2697,7 @@ document.addEventListener('click',async e=>{
     }
     else if(a==='lock'){lockEditing();showMenu();toast('Editing is locked.',2500);}
     else if(a==='chpw'){
+      if(await reauth('Enter your current password to change it.')===null)return;
       const np=await askPassword('Choose a new password.',true);
       if(np!==null){
         if(S.enc&&await unwrap('kv',np)){await tell('Please use a different password from the details password.');return;}
@@ -2717,6 +2721,7 @@ document.addEventListener('click',async e=>{
     else if(a==='edit-f')familyForm(id);
     else if(a==='mk-rec'){
       if(!EDIT||!S.enc||!DKMEM)return;
+      if(await reauth('Enter the editing password to make a recovery phrase.')===null)return;
       if(S.enc.kr&&!await askConfirm('This replaces your old recovery phrase. The old words will stop working. Continue?','Continue'))return;
       if(await makeRecovery())toast('Recovery phrase saved. Keep the paper safe.',5000);
       showMenu();
@@ -2765,7 +2770,7 @@ document.addEventListener('click',async e=>{
     else if(a==='rm-music'){if(!EDIT)return;const q=id.split(':'),o=q[0]==='p'?S.people[q[1]]:S.families[q[1]];if(o){delete o.music;save();refresh();toast('Music removed.',2500);}}
     else if(a==='backup')backupNow();
     else if(a==='heirloom')await heirloomNow();
-    else if(a==='rename'){const t=await askText('Family tree name',S.title);if(t){S.title=t;save();render();}}
+    else if(a==='rename'){if(await reauth('Enter the editing password to rename the family tree.')===null)return;const t=await askText('Family tree name',S.title);if(t){S.title=t;save();render();}}
     return;
   }
   const bd=e.target.closest('[data-bio]');if(bd){showBioRead(bd.dataset.bio);return;}

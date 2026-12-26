@@ -1,1 +1,1 @@
-{"version":"2026-12-19.3","notes":"Setup (updates, online copy) is now hidden until the edit password is entered. Biography PDFs are tidied before download."}
+{"version":"2026-12-26.1","notes":"Fix: a new online-copy passphrase now saves a fresh copy correctly."}

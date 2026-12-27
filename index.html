@@ -909,7 +909,7 @@ function musicStop(){if(MUS){MUS.pause();try{URL.revokeObjectURL(MUS.src);}catch
 /*FEAT-END*/
 
 /* ===== update check (optional). The app never replaces itself; it only tells you a newer version exists ===== */
-const APP_VERSION='2026-12-29.1';
+const APP_VERSION='2026-12-30.2';
 let UPD=null;
 function updLink(){try{return localStorage.getItem('ft_upd_url')||'';}catch(e){return '';}}
 function updBase(u){u=String(u||'').trim();if(!/^https:\/\//i.test(u))return '';if(/\.html?$/i.test(u))u=u.replace(/[^\/]*$/,'');else if(!/\/$/.test(u))u+='/';return u;}
@@ -1212,7 +1212,7 @@ function idleCheck(){
 setInterval(idleCheck,10000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')idleCheck();});
 document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.classList&&d.classList.contains('acc')){if(d.dataset.k==='acc')ACC_OPEN=d.open;else if(d.dataset.k==='setup')SETUP_OPEN=d.open;else EDIT_OPEN=d.open;}},true);
-document.addEventListener('change',e=>{const t=e.target;if(t&&t.id==='live-kids'){if(EDIT&&LIVE.cfg){LIVE.cfg.kids=!!t.checked;LIVE.cfg.lastHash='';liveSaveCfg();toast('Saved. Tap Publish update now to apply it.',4000);}return;}if(t&&t.id==='idle-sel'){if(!EDIT)return;const m=+t.value||5;setUI('idle',m);idleReset();toast('Auto-lock set to '+m+(m===1?' minute':' minutes')+'.',3000);}});
+document.addEventListener('change',e=>{const t=e.target;if(t&&t.id==='live-pics'){if(EDIT&&LIVE.cfg){LIVE.cfg.pics=!!t.checked;LIVE.cfg.lastHash='';liveSaveCfg();toast('Saved. Tap Publish update now to apply it.',4000);}return;}if(t&&t.id==='live-calls'){if(EDIT&&LIVE.cfg){LIVE.cfg.calls=!!t.checked;LIVE.cfg.lastHash='';liveSaveCfg();toast('Saved. Tap Publish update now to apply it.',4000);}return;}if(t&&t.id==='live-kids'){if(EDIT&&LIVE.cfg){LIVE.cfg.kids=!!t.checked;LIVE.cfg.lastHash='';liveSaveCfg();toast('Saved. Tap Publish update now to apply it.',4000);}return;}if(t&&t.id==='idle-sel'){if(!EDIT)return;const m=+t.value||5;setUI('idle',m);idleReset();toast('Auto-lock set to '+m+(m===1?' minute':' minutes')+'.',3000);}});
 const NOSLEEP='data:video/webm;base64,GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAInEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHYTbuMU6uEElTDZ1OsggEeTbuMU6uEHFO7a1OsggIR7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsirXsYMPQkBNgI1MYXZmNjAuMTYuMTAwV0GNTGF2ZjYwLjE2LjEwMESJiECPQAAAAAAAFlSua8GuAQAAAAAAADjXgQFzxYgQr5P8tpTcs5yBACK1nIN1bmSIgQCGhVZfVlA4g4EBI+ODhA7msoDgibCBELqBEJqBAhJUw2f8c3OgY8CAZ8iaRaOHRU5DT0RFUkSHjUxhdmY2MC4xNi4xMDBzc9ZjwItjxYgQr5P8tpTcs2fIoUWjh0VOQ09ERVJEh5RMYXZjNjAuMzEuMTAyIGxpYnZweGfIoUWjiERVUkFUSU9ORIeTMDA6MDA6MDEuMDAwMDAwMDAwAB9DtnXt54EAo6OBAACAEAIAnQEqEAAQAABHCIWFiIWEiAICAAwNYAD+/6tQgKOVgQD6ALEBAAEQEAAYABhYL/QACAAAo5WBAfQAsQEAARAQABgAGFgv9AAIAACjlYEC7gCxAQABEBAAGAAYWC/0AAgAABxTu2uRu4+zgQC3iveBAfGCAZ/wgQM=';
 const SLEEPS=[0,15,30,60,120];
 let WAKE=false;
@@ -2053,7 +2053,7 @@ function vaultSnapshot(){
   const o={v:1,title:S.title||'',rootFamily:S.rootFamily,dv:Math.max(DATAV,+S.dv||0),people:{},families:{}};
   Object.keys(S.people).forEach(id=>{const q=Object.assign({},S.people[id]);delete q.photo;delete q.photos;delete q.music;o.people[id]=q;});
   Object.keys(S.families).forEach(id=>{const q=Object.assign({},S.families[id]);delete q.photos;delete q.music;o.families[id]=q;});
-  const lc=LIVE.cfg;o.live=lc?{i:lc.i,k:lc.k,fs:lc.fs,fc:lc.fc,pub:lc.pub,priv:lc.priv,kids:!!lc.kids}:null;
+  const lc=LIVE.cfg;o.live=lc?{i:lc.i,k:lc.k,fs:lc.fs,fc:lc.fc,pub:lc.pub,priv:lc.priv,kids:!!lc.kids,calls:!!lc.calls,pics:!!lc.pics}:null;
   return o;
 }
 const PWORDS=["acorn", "agate", "almond", "amber", "anchor", "apple", "arrow", "atlas", "axle", "badge", "bamboo", "basket", "beach", "birch", "bison", "bloom", "bottle", "breeze", "bridge", "button", "cabin", "cactus", "candle", "carpet", "cedar", "cherry", "cloud", "clover", "copper", "coral", "crest", "dawn", "delta", "denim", "dolphin", "donkey", "dove", "dragon", "drum", "dune", "eagle", "echo", "eden", "elbow", "elder", "elm", "ember", "engine", "fable", "falcon", "feather", "fern", "fiddle", "flame", "flint", "flower", "forest", "frost", "garden", "ginger", "glacier", "glow", "goblet", "gold", "grape", "gravel", "grove", "guitar", "hammer", "harbor", "harvest", "haven", "hazel", "heron", "hill", "hollow", "honey", "icing", "igloo", "inkwell", "inlet", "iris", "iron", "island", "isle", "ivory", "jackal", "jacket", "jade", "jasmine", "jet", "jewel", "jigsaw", "jolly", "jungle", "karma", "kayak", "kernel", "kettle", "kite", "kitten", "kiwi", "knot", "koala", "ladder", "lagoon", "lantern", "lark", "lemon", "lemonade", "lilac", "lime", "lotus", "lunar", "magnet", "mango", "maple", "marble", "meadow", "mint", "mirror", "mocha", "monkey", "moon", "moss", "nectar", "needle", "nest", "nickel", "nomad", "noodle", "north", "nova", "nutmeg", "oak", "oasis", "ocean", "olive", "onyx", "opal", "orange", "orchid", "otter", "outpost", "palace", "parrot", "peach", "pearl", "pebble", "pencil", "pepper", "pillow", "pine", "plum", "prairie", "quail", "quartz", "quest", "quiet", "quilt", "quince", "quiver", "rabbit", "rafter", "rain", "raven", "reef", "ripple", "river", "robin", "rocket", "rose", "saddle", "sage", "sailor", "salt", "silk", "silver", "spoon", "stone", "sugar", "sunset", "table", "tent", "thunder", "tide", "tiger", "timber", "tomato", "trail", "tulip", "tunnel", "turtle", "ultra", "umber", "umbrella", "unity", "upward", "urban", "urchin", "utopia", "vale", "valley", "vapor", "velvet", "vine", "violet", "violin", "vista", "vortex", "wagon", "wallet", "walnut", "whale", "wheat", "willow", "wind", "window", "wolf", "wren", "xenon", "yacht", "yam", "yarn", "yawn", "yellow", "yew", "yodel", "yogurt", "yonder", "zeal", "zebra", "zenith", "zest", "zinc", "zipper", "zodiac"];
@@ -2241,11 +2241,13 @@ async function liveNewKeys(){const kp=await crypto.subtle.generateKey(ECP,true,[
 async function liveSign(jwk,msg){const k=await crypto.subtle.importKey('jwk',jwk,ECP,false,['sign']);return new Uint8Array(await crypto.subtle.sign(ECS,k,utf8e(msg)));}
 async function liveVerify(pub,sig,msg){const k=await crypto.subtle.importKey('raw',b64ud(pub),ECP,false,['verify']);return crypto.subtle.verify(ECS,k,sig,utf8e(msg));}
 function isMinor(p){const d=parse(p.dob);return !!d&&(Date.now()-d.getTime())/31557600000<18;}
-function liveBasic(cfg){
+function liveBasic(cfg,R){
   const o={title:S.title||'',rootFamily:S.rootFamily,people:{},families:{}};
   Object.values(S.people).forEach(p=>{
     const q={};PUBP.forEach(k=>{if(k!=='photo'&&p[k]!==undefined)q[k]=p[k];});
-    if(cfg.kids&&!isDead(p)&&isMinor(p)){q.name=callName(p)||'Child';q.call='';}
+    if(cfg.calls){q.name=callName(p)||q.name;q.call='';}
+    else if(cfg.kids&&!isDead(p)&&isMinor(p)){q.name=callName(p)||'Child';q.call='';}
+    if(cfg.pics&&R&&p.photo&&R[p.photo]&&!(cfg.kids&&!isDead(p)&&isMinor(p)))q.photo=R[p.photo];
     o.people[p.id]=q;
   });
   Object.values(S.families).forEach(f=>{const q={};PUBF.forEach(k=>{if(f[k]!==undefined)q[k]=f[k];});o.families[f.id]=q;});
@@ -2270,12 +2272,14 @@ function liveMediaList(){
   return Array.from(set);
 }
 const MCH=900000;
-async function liveSendMedia(cfg,base,dk){
+const BMS='family-tree-basic-media-v1';
+async function liveBasicMediaKey(cfg){return deriveKeys(cfg.k,utf8e(BMS),1000);}
+async function liveSendMedia(cfg,base,dk,listIn,tag){
   /* each picture or song is locked with the family key, cut into pieces and stored once; unchanged ones are not sent again */
-  const list=liveMediaList();let have={};
+  const list=listIn||liveMediaList();tag=tag||'';let have={};
   try{have=(await (await fetch(base+'/pub/'+cfg.i+'/mm.json',{cache:'no-store'})).json())||{};}catch(e){have={};}
   const R={},todo=[];
-  list.forEach(s=>{const cid=hash53(s+'|'+cfg.fs).replace(/[^0-9a-z]/g,'').slice(-30).padStart(8,'0');if(have[cid]){R[s]='m:'+have[cid];}else todo.push({s:s,cid:cid});});
+  list.forEach(s=>{const cid=hash53(s+'|'+(tag?cfg.k:cfg.fs)).replace(/[^0-9a-z]/g,'').slice(-30).padStart(8,'0')+tag;if(have[cid]){R[s]='m:'+have[cid];}else todo.push({s:s,cid:cid});});
   let done=0;
   for(const it of todo){
     toast('Publishing pictures and music\u2026 '+(++done)+' of '+todo.length,60000);
@@ -2313,7 +2317,8 @@ async function livePublish(manual){
   toast('Publishing\u2026',20000);
   try{
     const R=await liveSendMedia(cfg,base,dk);
-    const bj=JSON.stringify(liveBasic(cfg)),dj=JSON.stringify(liveDetails(R)),h=hash53(bj+'|'+dj);
+    let RB={};if(cfg.pics){const lst=Object.values(S.people).map(p=>p.photo).filter(s=>typeof s==='string'&&s.length>20);RB=await liveSendMedia(cfg,base,await liveBasicMediaKey(cfg),Array.from(new Set(lst)),'b');}
+    const bj=JSON.stringify(liveBasic(cfg,RB)),dj=JSON.stringify(liveDetails(R)),h=hash53(bj+'|'+dj);
     if(h===cfg.lastHash){toast('Nothing has changed since your last update.',4000);return;}
     const bs=rnd(16),bk=await deriveKeys(cfg.k,bs,1000);
     const P={v:1,bs:b64(bs),ds:cfg.fs,b:b64(seal(bk,utf8e(bj))),d:b64(seal(dk,utf8e(dj)))};
@@ -2346,7 +2351,7 @@ async function liveCreate(reset){
     fs=b64(rnd(16));const dk=await deriveKeys(pass,b64d(fs),ENC_IT);LIVE.dk=dk;fc=b64(seal(dk,utf8e('family')));
   }
   const kp=await liveNewKeys();
-  LIVE.cfg={i:hexs(rnd(16)),k:b64u(rnd(32)),fs:fs,fc:fc,pub:kp.pub,priv:kp.priv,kids:old?!!old.kids:false,lastPub:0,lastHash:''};
+  LIVE.cfg={i:hexs(rnd(16)),k:b64u(rnd(32)),fs:fs,fc:fc,pub:kp.pub,priv:kp.priv,kids:old?!!old.kids:false,calls:old?!!old.calls:false,pics:old?!!old.pics:false,lastPub:0,lastHash:''};
   await liveSaveCfg();
   $('#toast').classList.remove('show');
   showMenu();
@@ -2372,6 +2377,8 @@ function liveSection(){
   h+='<label>Family link<input id="live-link" readonly value="'+esc(link)+'"></label><div class="row-btns"><button class="btn" data-act="live-copy">Copy link</button><button class="btn" data-act="live-share">Share link</button></div>';
   h+='<p class="empty">'+(cfg.lastPub?'Last published: '+new Date(cfg.lastPub).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'Not published yet.')+' Anyone who has this link can see the names and family links, so send it only to family.</p>';
   h+='<button class="btn primary" data-act="live-publish">Publish update now</button>';
+  h+='<label style="flex-direction:row;gap:8px;align-items:center"><input type="checkbox" id="live-pics" style="width:auto"'+(cfg.pics?' checked':'')+'> Show the picture of each person in the link-only view (people with the family password always see pictures)</label>';
+  h+='<label style="flex-direction:row;gap:8px;align-items:center"><input type="checkbox" id="live-calls" style="width:auto"'+(cfg.calls?' checked':'')+'> In the link-only view, show only the common (call) name. People with the family password still see the full names</label>';
   h+='<label style="flex-direction:row;gap:8px;align-items:center"><input type="checkbox" id="live-kids" data-act="live-kids" style="width:auto"'+(cfg.kids?' checked':'')+'> Show only the call name of living children under 18 in the basic view</label>';
   h+='<div class="row-btns"><button class="btn" data-act="live-fp">Change family password</button><button class="btn" data-act="live-reset">Make a new link</button><button class="btn" data-act="live-forget">Stop sharing</button></div></div>';
   return h;
@@ -2397,7 +2404,7 @@ async function viewerPull(first){
         if(!bp)continue;
         VW.P=P;VW.basic=JSON.parse(utf8d(bp));VW.last=key;VW.t=+key;VW.det=null;
         if(VW.dk&&VW.dk.ds===P.ds){const dp=unseal(VW.dk.keys,b64d(P.d));if(dp)VW.det=JSON.parse(utf8d(dp));}
-        viewerApply();if(VW.det)viewerMedia();return;
+        viewerApply();viewerMedia();return;
       }catch(e){}
     }
     if(!VW.basic)vbar('Could not open the family tree. The link may be wrong or damaged.');
@@ -2415,8 +2422,9 @@ function viewerApply(){
   const isRef=s=>typeof s==='string'&&s.slice(0,2)==='m:',got=s=>isRef(s)?VW.med[s]||'':s;
   const fixList=a=>(a||[]).map(x=>{const v=got(x&&x.src);return v?Object.assign({},x,{src:v}):null;}).filter(Boolean);
   const fixM=x=>{const v=got(x&&x.src);return v?Object.assign({},x,{src:v}):null;};
+  Object.keys(people).forEach(id=>{const q=people[id];q.photo=got(q.photo)||'';});
   if(D){
-    Object.keys(people).forEach(id=>{const q=people[id];q.photo=got(q.photo)||'';q.photos=fixList(q.photos);if(q.music){const m=fixM(q.music);if(m)q.music=m;else delete q.music;}});
+    Object.keys(people).forEach(id=>{const q=people[id];q.photo=got(q.photo)||got(B.people[id]&&B.people[id].photo)||'';q.photos=fixList(q.photos);if(q.music){const m=fixM(q.music);if(m)q.music=m;else delete q.music;}});
     Object.keys(families).forEach(id=>{const q=families[id];q.photos=fixList(q.photos);if(q.music){const m=fixM(q.music);if(m)q.music=m;else delete q.music;}});
   }
   S=normalize(Object.assign(emptyState(),{title:B.title||'',rootFamily:B.rootFamily||null,people:people,families:families}));
@@ -2426,30 +2434,33 @@ function viewerApply(){
 }
 async function viewerMedia(){
   /* fetch the pictures first (small), then galleries, then music; keep them on this device so they load once */
-  if(!VW.dk||!VW.det||VW.loading)return;
-  const myGen=++VW.gen;VW.loading=true;const D=VW.det,dk=VW.dk.keys,c=VIEWER;
+  if(!VW.basic)return;
+  if(VW.loading){VW.again=true;return;}
+  const myGen=++VW.gen;VW.loading=true;const D=VW.det||{people:{},families:{}},dk=VW.dk&&VW.det?VW.dk.keys:null,c=VIEWER;
+  const bkey=await deriveKeys(c.k,utf8e(BMS),1000);
   const isRef=s=>typeof s==='string'&&s.slice(0,2)==='m:';
-  const P1=[],P2=[],P3=[];
+  const P0=[],P1=[],P2=[],P3=[];
+  Object.values(VW.basic.people||{}).forEach(p=>{if(isRef(p.photo))P0.push(p.photo);});
   Object.values(D.people||{}).forEach(p=>{if(isRef(p.photo))P1.push(p.photo);(p.photos||[]).forEach(x=>{if(x&&isRef(x.src))P2.push(x.src);});if(p.music&&isRef(p.music.src))P3.push(p.music.src);});
   Object.values(D.families||{}).forEach(f=>{(f.photos||[]).forEach(x=>{if(x&&isRef(x.src))P2.push(x.src);});if(f.music&&isRef(f.music.src))P3.push(f.music.src);});
   if(D.genMusic&&isRef(D.genMusic.src))P3.push(D.genMusic.src);
-  const one=async ref=>{
+  const one=async(ref,key)=>{
     if(VW.med[ref])return;
     const q=ref.split(':'),mid=q[1],n=+q[2]||1,ck=KEY+':m:'+ref;
     try{const cached=await dbGet(ck);if(cached&&cached.length>20){VW.med[ref]=cached;return;}}catch(e){}
     let s='';for(let k=0;k<n;k++){s+=await vpub(c,'m/'+mid+'/'+k+'.json');}
-    const pl=unseal(dk,b64d(s));if(!pl)return;
+    const pl=unseal(key,b64d(s));if(!pl)return;
     const src=utf8d(pl);VW.med[ref]=src;try{await dbSet(ck,src);}catch(e){}
   };
-  const phase=async(list,label)=>{
+  const phase=async(list,key)=>{
     const u=Array.from(new Set(list));let i=0,ok=0;
-    const w=async()=>{while(i<u.length&&VW.gen===myGen){const r=u[i++];try{await one(r);}catch(e){}ok++;if(ok%6===0)viewerApply();}};
+    const w=async()=>{while(i<u.length&&VW.gen===myGen){const r=u[i++];try{await one(r,key);}catch(e){}ok++;if(ok%6===0)viewerApply();}};
     if(u.length)await Promise.all([w(),w(),w()]);
     if(VW.gen===myGen&&u.length)viewerApply();
   };
-  try{await phase(P1);await phase(P2);await phase(P3);}catch(e){}
+  try{await phase(P0,bkey);if(dk){await phase(P1,dk);await phase(P2,dk);await phase(P3,dk);}}catch(e){}
   VW.loading=false;
-  if(VW.gen!==myGen)viewerMedia();
+  if(VW.gen!==myGen||VW.again){VW.again=false;viewerMedia();}
 }
 async function viewerFamily(){
   if(!VW.P){await tell('The tree has not opened yet. Try again in a moment.');return;}

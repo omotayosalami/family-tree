@@ -909,7 +909,7 @@ function musicStop(){if(MUS){MUS.pause();try{URL.revokeObjectURL(MUS.src);}catch
 /*FEAT-END*/
 
 /* ===== update check (optional). The app never replaces itself; it only tells you a newer version exists ===== */
-const APP_VERSION='2026-12-30.2';
+const APP_VERSION='2026-12-31.1';
 let UPD=null;
 function updLink(){try{return localStorage.getItem('ft_upd_url')||'';}catch(e){return '';}}
 function updBase(u){u=String(u||'').trim();if(!/^https:\/\//i.test(u))return '';if(/\.html?$/i.test(u))u=u.replace(/[^\/]*$/,'');else if(!/\/$/.test(u))u+='/';return u;}
@@ -1088,9 +1088,9 @@ function ssGroups(){
 async function startAllSlides(){
   if(SS)return;
   if(!S.rootFamily){await tell('There is no family tree yet.');return;}
-  if(!S.enc&&!hasPw()&&!cloudOn()){await tell('The slideshow needs a password, and none has been created yet. Open Menu, tap Unlock editing, and create one first.');return;}
+  if(!S.enc&&!hasPw()&&!cloudOn()&&!(VIEWER&&VIEWD)){await tell('The slideshow needs a password, and none has been created yet. Open Menu, tap Unlock editing, and create one first.');return;}
   let dk=null;
-  const pw=await askPassword('Enter the password to play the family slideshow.',false,async c=>{
+  const pw=(VIEWER&&VIEWD)?'':await askPassword('Enter the password to play the family slideshow.',false,async c=>{
     if(S.enc){dk=(await unwrap('kv',c))||(await unwrap('ke',c));return !!dk;}
     if(hasPw()&&checkPw(c))return true;
     if(cloudOn()&&navigator.onLine!==false){
@@ -2474,8 +2474,10 @@ async function viewerFamily(){
 }
 function viewerMenu(){
   VIEW=null;
-  dialog('<p><b>Live family view</b></p><p class="empty">You can look around but not change anything. The tree updates by itself when the family keeper publishes a change.</p><div class="actions" style="flex-direction:column;gap:8px">'+(VIEWD?'<button class="btn" data-d="hide">Hide the details</button>':'<button class="btn primary" data-d="fam">See the details (family password)</button>')+'<button class="btn" data-d="ref">Refresh now</button><button class="btn" data-d="0">Close</button></div>',v=>{
-    if(v==='fam')setTimeout(viewerFamily,60);
+  dialog('<p><b>Live family view</b></p><p class="empty">You can look around but not change anything. The tree updates by itself when the family keeper publishes a change.</p><div class="actions" style="flex-direction:column;gap:8px">'+(VIEWD?'<button class="btn primary" data-d="ss">Play all slideshows</button><button class="btn" data-d="bio">Biographies ('+Object.values(S.people).filter(hasBio).length+' available)</button><button class="btn" data-d="hide">Hide the details</button>':'<button class="btn primary" data-d="fam">See the details (family password)</button>')+'<button class="btn" data-d="ref">Refresh now</button><button class="btn" data-d="0">Close</button></div>',v=>{
+    if(v==='ss')setTimeout(()=>{if(VW.loading)toast('Pictures and music are still loading. They will join the slideshow as they arrive.',4500);startAllSlides();},60);
+    else if(v==='bio')setTimeout(showBios,60);
+    else if(v==='fam')setTimeout(viewerFamily,60);
     else if(v==='hide'){VIEWD=false;VW.gen++;viewerApply();}
     else if(v==='ref')setTimeout(()=>viewerPull(true),60);
   });
